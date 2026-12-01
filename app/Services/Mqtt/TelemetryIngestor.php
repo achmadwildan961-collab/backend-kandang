@@ -6,6 +6,7 @@ use App\Models\Coop;
 use App\Models\Device;
 use App\Services\AlertEvaluationService;
 use App\Services\HumidityContract;
+use App\Services\Integration\V2\Alerts;
 use App\Services\LightingContract;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -92,6 +93,9 @@ class TelemetryIngestor
                 $locked->update(['last_seen_at' => $seen, 'connection_status' => $fresh ? ($data['status'] ?? 'online') : 'offline']);
             }
             $this->alerts->evaluate($coop);
+            if (config('integration_v2.notifications_enabled') === true) {
+                app(Alerts::class)->evaluate($coop);
+            }
 
             return 'accepted';
         }, 3);

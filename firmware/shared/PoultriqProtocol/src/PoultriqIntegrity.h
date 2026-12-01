@@ -139,7 +139,7 @@ class ConfigCanonical {
       return ok_ = false;
     if (text_[pos_] == '{') {
       ++pos_;
-      Member members[16];
+      Member members[24]; // V2 settings has 17 fields; bounded for both wire versions.
       unsigned count = 0;
       ws();
       if (pos_ < length_ && text_[pos_] == '}') {
@@ -149,7 +149,7 @@ class ConfigCanonical {
         return true;
       }
       do {
-        if (count == 16)
+        if (count == 24)
           return ok_ = false;
         size_t a, b;
         if (!string(a, b) || b - a - 2 >= 40)

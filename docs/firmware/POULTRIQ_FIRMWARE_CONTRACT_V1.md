@@ -1,5 +1,7 @@
 # Poultriq Firmware Contract V1 — STAGING PROPOSAL
 
+> 1 Desember 2026: proposal additive [V2 / FASE A](POULTRIQ_FIRMWARE_CONTRACT_V2.md) tersedia dengan lock terpisah `contracts/firmware/v2/contract-lock.json`. Telemetry/API dan seluruh schema/fixture/lock V1 tetap dipertahankan. Status Phase 8.3 aktual serta batas implementasi dijelaskan pada audit V2; proposal V2 tidak mengaktifkan command fisik.
+
 Package `1.0.0-staging-proposal.1`, 25 November 2026, baseline `50e3f84`. **Belum disahkan tim hardware. Tidak ada firmware Arduino yang diubah.** Versi package dokumentasi bukan penggantian versi wire: telemetry tetap MQTT v1 tanpa schema_version tambahan; integration tetap schema_version=1, contract=phase8_draft. Contract lock, schemas dan fixtures berada di `contracts/firmware/`.
 
 ## PERUBAHAN BACKEND YANG WAJIB DISAMAKAN DI CODING ARDUINO

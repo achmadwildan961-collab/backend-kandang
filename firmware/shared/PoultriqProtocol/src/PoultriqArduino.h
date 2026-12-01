@@ -6,6 +6,7 @@
 #include "PoultriqDisplay.h"
 #include "PoultriqMqttMetadata.h"
 #include "PoultriqSensors.h"
+#include "PoultriqV2.h"
 #if defined(ESP32)
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -22,6 +23,7 @@ extern "C" {
 #else
 #error "Select ESP32 Dev Module or NodeMCU 1.0 ESP-12E."
 #endif
+#include "PoultriqV2Storage.h"
 
 namespace poultry {
 inline void randomBytes(uint8_t b[16]) {
@@ -146,13 +148,126 @@ class Runtime {
   Board board_;
   MessageIds ids_;
   Pending pending_;
-  char inbound_[FW_DRAFT_DISPLAY ? PayloadBytes
-                                 : (FW_DRAFT_INTEGRATION ? 1536 : 1)] = {},
-                                                                  inboundTopic_[TopicBytes] = {};
+  char inbound_[FW_V2_INTEGRATION
+                    ? 2048
+                    : (FW_DRAFT_DISPLAY ? PayloadBytes
+                                        : (FW_DRAFT_INTEGRATION ? 1536 : 1))] = {},
+                                                                         inboundTopic_[TopicBytes] =
+                                                                             {};
   size_t inboundLength_ = 0;
   bool inboundRetained_ = false;
   char work_[1024] = {};
   uint32_t feedbackSequence_ = 0;
+#if FW_V2_INTEGRATION
+  V2BoardStorage v2Storage_;
+  v2::Store<V2BoardStorage> v2Store_{v2Storage_, FW_COOP_ID, FW_DEVICE_IDENTIFIER};
+  v2::LightInbox v2Light_;
+  Pending v2Pending_;
+  int64_t v2PendingExpires_ = 0;
+  v2::Config v2AckConfig_;
+  unsigned v2AckStage_ = 0;
+  uint32_t v2ReportAt_ = 0;
+  bool wasV2Online_ = false;
+  void processV2() {
+    char expected[TopicBytes];
+    if (!clockValid())
+      return;
+    const int64_t now = nowSeconds();
+    if (board_ == Board::Indoor &&
+        v2::topic(expected, sizeof(expected), FW_COOP_ID, FW_DEVICE_IDENTIFIER,
+                  "config/threshold") &&
+        same(expected, inboundTopic_)) {
+      if (!inboundPolicy(true, inboundRetained_, true, FW_V2_RETAINED_CONFIG) || v2AckStage_ ||
+          v2Pending_.occupied)
+        return;
+      v2::Config candidate;
+      if (!v2::parseConfig(inbound_, inboundLength_, FW_COOP_ID, FW_DEVICE_IDENTIFIER, now,
+                           candidate)) {
+        Serial.println("V2 config rejected: invalid scope/schema/hash/time");
+        return;
+      }
+      const uint32_t before = v2Store_.current.version;
+      bool saved = v2Store_.accept(inbound_, inboundLength_, now);
+      v2AckConfig_ = candidate;
+      v2AckStage_ = saved ? 1 : 3;
+      if (saved && before != candidate.version)
+        v2Light_.invalidate();
+      Serial.println(saved ? "V2 config saved and read-back verified; outputs DISABLED"
+                           : "V2 config rejected: replay/collision/storage");
+    } else if (board_ == Board::Indoor &&
+               v2::topic(expected, sizeof(expected), FW_COOP_ID, FW_DEVICE_IDENTIFIER,
+                         "actuator/set") &&
+               same(expected, inboundTopic_)) {
+      v2::LightCommand command;
+      if (!v2Store_.healthy() ||
+          !v2::parseLight(inbound_, inboundLength_, FW_COOP_ID, FW_DEVICE_IDENTIFIER, ids_.boot(),
+                          v2Store_.current, now, inboundRetained_, FW_V2_AUTHORIZED_SESSION,
+                          command) ||
+          !v2Light_.accept(command))
+        Serial.println("V2 light command rejected");
+    } else if (board_ == Board::Outdoor &&
+               v2::topic(expected, sizeof(expected), FW_COOP_ID, FW_DEVICE_IDENTIFIER, "display") &&
+               same(expected, inboundTopic_)) {
+      v2::Display candidate;
+      if (v2::parseDisplay(inbound_, inboundLength_, FW_COOP_ID, FW_DEVICE_IDENTIFIER, now,
+                           inboundRetained_, candidate) &&
+          candidate.generated > displayV2.generated) {
+        displayV2 = candidate;
+        displayV2Received = millis();
+      }
+    }
+  }
+  void feedbackV2(uint32_t now) {
+    if (board_ != Board::Indoor)
+      return;
+    v2Pending_.expire(now);
+    if (v2Pending_.occupied) {
+      // Never publish an old ACK after its snapshot expired.
+      if (nowSeconds() >= v2PendingExpires_) {
+        v2Pending_.occupied = false;
+        v2AckStage_ = 0;
+        return;
+      }
+      if (v2Pending_.due(now))
+        v2Pending_.result(millis(), publish(v2Pending_.route, v2Pending_.payload));
+      return;
+    }
+    if (!v2AckStage_ && (!v2Store_.current.version || !elapsed(now, v2ReportAt_, 10000)))
+      return;
+    if (feedbackSequence_ >= INT32_MAX)
+      return; // Fresh boot required, never wrap sequence.
+    char id[37];
+    newUuid(id);
+    bool ok = false;
+    const char *suffix = v2AckStage_ ? "ack" : "actuator/status";
+    if (v2AckStage_) {
+      v2PendingExpires_ = v2AckConfig_.expires;
+      const char *status =
+          v2AckStage_ == 1 ? "acknowledged" : (v2AckStage_ == 2 ? "applied" : "rejected");
+      ok = v2::ack(v2AckConfig_, status, FW_COOP_ID, FW_DEVICE_IDENTIFIER, ids_.boot(), id,
+                   ++feedbackSequence_, nowSeconds(), v2Pending_.payload,
+                   sizeof(v2Pending_.payload));
+      v2AckStage_ = v2AckStage_ == 1 ? 2 : 0;
+    } else {
+      v2PendingExpires_ = nowSeconds() + 30;
+      ok = v2::report(v2Store_.current, FW_COOP_ID, FW_DEVICE_IDENTIFIER, ids_.boot(), id,
+                      ++feedbackSequence_, nowSeconds(), v2Pending_.payload,
+                      sizeof(v2Pending_.payload));
+      v2ReportAt_ = now;
+    }
+    if (!ok || !v2::topic(v2Pending_.route, sizeof(v2Pending_.route), FW_COOP_ID,
+                          FW_DEVICE_IDENTIFIER, suffix))
+      return;
+    if (!FW_V2_AUTHORIZED_SESSION) {
+      Serial.println(
+          "V2 feedback validated locally; publication blocked pending authenticated session");
+      return;
+    }
+    v2Pending_.created = now;
+    v2Pending_.attempts = 0;
+    v2Pending_.occupied = true;
+  }
+#endif
 #if FW_DRAFT_INTEGRATION
   BoardStorage storage_;
   ConfigStore<BoardStorage> operational_{storage_, FW_COOP_ID, FW_DEVICE_IDENTIFIER, false};
@@ -187,6 +302,9 @@ class Runtime {
       return;
     char expected[TopicBytes];
     int64_t us = nowSeconds() * 1000000;
+#if FW_V2_INTEGRATION
+    processV2();
+#endif
 #if FW_DRAFT_INTEGRATION
     for (bool light : {false, true}) {
       route(expected,
@@ -227,6 +345,16 @@ class Runtime {
   void subscribeDraft() {
     char t[TopicBytes];
     bool ok = true;
+#if FW_V2_INTEGRATION
+    if (board_ == Board::Indoor) {
+      for (auto suffix : {"config/threshold", "actuator/set"})
+        if (!v2::topic(t, sizeof(t), FW_COOP_ID, FW_DEVICE_IDENTIFIER, suffix) ||
+            !mqtt_.subscribe(t, 1))
+          ok = false;
+    } else if (!v2::topic(t, sizeof(t), FW_COOP_ID, FW_DEVICE_IDENTIFIER, "display") ||
+               !mqtt_.subscribe(t, 1))
+      ok = false;
+#endif
 #if FW_DRAFT_INTEGRATION
     for (auto suffix :
          {"integration/v1/config/operational", "integration/v1/config/lighting_lux"}) {
@@ -244,6 +372,8 @@ class Runtime {
 
 public:
   Display display;
+  v2::Display displayV2;
+  uint32_t displayV2Received = 0;
   uint32_t displayReceived = 0, displayRegistryId = 0, displayIndoorId = 0;
   explicit Runtime(Board b) : board_(b) {}
   bool clockValid() const {
@@ -260,6 +390,12 @@ public:
     randomBytes(b);
     ids_.begin(b);
     Serial.println("POULTRIQ: physical outputs absent; network default disabled.");
+#if FW_V2_INTEGRATION
+    Serial.print("V2 boot (provision via authenticated staging boundary): ");
+    Serial.println(ids_.boot());
+    if (board_ == Board::Indoor && (!v2Storage_.begin() || !v2Store_.recover()))
+      Serial.println("V2 NVS unavailable/corrupt: control blocked, version not reset");
+#endif
 #if FW_DRAFT_INTEGRATION
     bool opened = storage_.begin();
     bool op = operational_.recover();
@@ -305,6 +441,14 @@ public:
   void tick() {
     uint32_t now = millis();
     pending_.expire(now);
+#if FW_V2_INTEGRATION
+    bool v2Online = connected();
+    if (wasV2Online_ && !v2Online) {
+      v2Light_.invalidate();
+      v2Pending_.occupied = false;
+    }
+    wasV2Online_ = v2Online;
+#endif
     if (timeSyncSignal) {
       timeSyncSignal = false;
       lastSync_ = now;
@@ -323,8 +467,10 @@ public:
         mqtt_.disconnect();
       if (wifiAction == WifiAction::Stop)
         WiFi.disconnect();
-      else if (wifiAction == WifiAction::Start)
+      else if (wifiAction == WifiAction::Start) {
+        Serial.println("WiFi connecting (credentials hidden)");
         WiFi.begin(FW_WIFI_SSID, FW_WIFI_PASSWORD);
+      }
       return;
     }
     if (!clockValid())
@@ -335,12 +481,14 @@ public:
       char client[80];
       snprintf(client, sizeof(client), "poultriq-%s", ids_.boot());
       if (!mqtt_.connect(client, FW_MQTT_USERNAME, FW_MQTT_PASSWORD)) {
+        Serial.println("MQTT connection failed; bounded retry scheduled");
         mqttBackoff_.failed(now);
         return;
       }
       socket_.setTimeout(FW_NETWORK_TIMEOUT_MS);
       mqttBackoff_.success();
       subscribeDraft();
+      Serial.println("MQTT connected; scoped subscriptions checked");
       heartbeat_ = now - FW_HEARTBEAT_MS;
     }
     if (!mqtt_.loop()) {
@@ -348,6 +496,9 @@ public:
       return;
     }
     processInbound();
+#if FW_V2_INTEGRATION
+    feedbackV2(millis());
+#endif
     now = millis();
     pending_.expire(now);
     if (pending_.due(now)) {
@@ -381,6 +532,22 @@ public:
     lastBatchSeconds_ = batch.seconds;
     return true;
   }
+  bool connected() {
+    return FW_NETWORK_ENABLED && configured_ && WiFi.status() == WL_CONNECTED &&
+           mqtt_.connected() && clockValid();
+  }
+#if FW_V2_INTEGRATION
+  const v2::Config &configurationV2() const {
+    return v2Store_.current;
+  }
+  bool configurationV2Healthy() const {
+    return v2Store_.healthy();
+  }
+  Truth lightDemandV2() {
+    return v2Light_.demand(v2Store_.current, ids_.boot(), nowSeconds(),
+                           connected() && v2Store_.healthy());
+  }
+#endif
   void gracefulDisconnect() {
     if (mqtt_.connected() && clockValid()) {
       char id[50], t[TopicBytes];

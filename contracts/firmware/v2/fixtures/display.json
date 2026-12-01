@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "contract": "phase8_4_demo_v2",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_B",
+  "kind": "display",
+  "generated_at": "2026-12-01T08:00:00Z",
+  "expires_at": "2026-12-01T08:00:30Z",
+  "temperatures": {
+    "indoor": {
+      "value": 28,
+      "unit": "celsius",
+      "status": "fresh",
+      "recorded_at": "2026-12-01T08:00:00Z"
+    },
+    "outdoor": {
+      "value": null,
+      "unit": "celsius",
+      "status": "missing",
+      "recorded_at": null
+    }
+  }
+}

@@ -6,6 +6,37 @@
 #ifndef FW_DEVELOPMENT
 #define FW_DEVELOPMENT 0
 #endif
+#ifndef FW_V2_INTEGRATION
+#define FW_V2_INTEGRATION 0
+#endif
+#ifndef FW_V2_AUTHORIZED_SESSION
+#define FW_V2_AUTHORIZED_SESSION 0
+#endif
+#ifndef FW_V2_RETAINED_CONFIG
+#define FW_V2_RETAINED_CONFIG 0
+#endif
+#ifndef FW_SIMULATED_NH3_ENABLED
+#define FW_SIMULATED_NH3_ENABLED 0
+#endif
+#ifndef FW_SIMULATED_NH3_PPM
+#define FW_SIMULATED_NH3_PPM NAN
+#endif
+#ifndef FW_RELAY_ACTIVE_LOW
+#define FW_RELAY_ACTIVE_LOW 1
+#endif
+#ifndef FW_PHYSICAL_OUTPUTS_ENABLED
+#define FW_PHYSICAL_OUTPUTS_ENABLED 0
+#endif
+#if FW_PHYSICAL_OUTPUTS_ENABLED
+#error "Phase B physical outputs are locked OFF pending electrical and safety acceptance."
+#endif
+#if FW_V2_INTEGRATION && (!FW_DEVELOPMENT || FW_DRAFT_INTEGRATION)
+#error "V2 requires isolated development and cannot compete with V1 draft configuration."
+#endif
+#if (FW_V2_AUTHORIZED_SESSION || FW_V2_RETAINED_CONFIG || FW_SIMULATED_NH3_ENABLED) &&             \
+    !FW_V2_INTEGRATION
+#error "V2 session, retained snapshots and simulated gas require explicit V2 integration."
+#endif
 #ifndef FW_DRAFT_INTEGRATION
 #define FW_DRAFT_INTEGRATION 0
 #endif

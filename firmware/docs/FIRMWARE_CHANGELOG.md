@@ -36,3 +36,19 @@ Backend/locked wire/package unchanged: **NO_FIRMWARE_CHANGE** to the Phase8.2 sc
 - Optional LCD: enable only after backpack address/pin mapping/geometry confirmed; provision numeric NodeMCU/Indoor IDs for draft target/report filtering.
 - Confirm sensor-specific backend allowlists/capability mapping separately. Draft flags require development mode; no live session/ACK/display pipeline exists yet.
 - Relay pins/polarity/boot states/electrical interlocks/calibration/anti-short-cycle/offline authority/physical feedback require sign-off and another implementation phase. This firmware has no activation switch for physical outputs.
+# Phase 8.4 B — 1 Desember 2026
+
+Lihat [implementasi V2 dan gate](PHASE8_4_V2.md) dan checkpoint B di root repository.
+
+| Classification | Before -> after | Acceptance |
+| --- | --- | --- |
+| NO_FIRMWARE_CHANGE (wire V1) | `P/telemetry` message_id/sent_at/readings dan `P/status` -> identik, identifier tidak diganti | 49 regresi native V1; tidak mengganti parser backend |
+| FIRMWARE_SYNC_REQUIRED | Preview dua fan draft V1 -> model empat demand V2 C++ sesuai fixture config FASE A | ESP32 parser/model/NVS hanya development; physical driver locked OFF |
+| FIRMWARE_SYNC_REQUIRED | Satu raw gas ADC sample -> moving average <=5 sample diagnostic ADC | Field tetap gas_adc/unit adc, tidak ada konversi ppm; warm-up/presence/wiring harus diverifikasi |
+| FIRMWARE_SYNC_REQUIRED | Belum parser config/command V2 -> namespace scoped V2, NVS baru, version/hash/expiry, ACK dan null GPIO report | Before fixture V1 config-operational/report; after fixture `contracts/firmware/v2/fixtures/config.json`, `light-command.json`, `ack.json`, `report.json`; lock A tetap |
+| FIRMWARE_SYNC_REQUIRED | LCD rotating -> `IN:28.0 OUT:27.5` satu baris, stale `--` | V2 display fixture A; tetap AHT20/BH1750 dan opsi V1 display |
+| FIRMWARE_DECISION_REQUIRED | Mapping/polaritas/authority belum diterima -> target heater25/light26/cooling27/exhaust32 tanpa akses GPIO | Session/ACL/TTL, command issuance satu request/detik, wiring/polaritas/load/min-runtime/interlock belum disahkan |
+
+V2 config member canonical bound 16->24; semua schema/fixture/lock FASE A dipertahankan.
+Session enrollment/receiver V2 backend, notifications dan Flutter tidak dikerjakan di FASE B.
+Tidak ada credential change, firmware upload, relay energize, commit/push/merge.

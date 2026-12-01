@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "contract": "phase8_4_demo_v2",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_A",
+  "kind": "configuration",
+  "message_id": "00000000-0000-4000-8000-000000000001",
+  "config_version": 1,
+  "settings": {
+    "profile": "broiler_100g_demo_no_animals",
+    "temperature_unit": "celsius",
+    "heater_on": 27.5,
+    "heater_off": 28,
+    "cooling_on": 28.5,
+    "cooling_off": 28,
+    "gas_source": "simulated_nh3_ppm",
+    "gas_unit": "ppm",
+    "max_gas_simulated": 10,
+    "exhaust_off_simulated": 8,
+    "critical_gas_simulated": 15,
+    "min_lux": 50,
+    "max_lux": 150,
+    "lighting_mode": "auto",
+    "light_unit": "lux",
+    "freshness_seconds": 30,
+    "physical_outputs_enabled": false
+  },
+  "generated_at": "2026-12-01T08:00:00Z",
+  "expires_at": "2026-12-01T09:00:00Z",
+  "payload_hash": "0982c35a30fd8f4cd311d24c4dd1e986182a8196cec3bfe87a8b112d7c93945a"
+}

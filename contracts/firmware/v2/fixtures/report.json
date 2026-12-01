@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "contract": "phase8_4_demo_v2",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_A",
+  "message_id": "00000000-0000-4000-8000-000000000003",
+  "boot_id": "00000000-0000-4000-8000-000000000002",
+  "sequence": 1,
+  "sent_at": "2026-12-01T08:00:00Z",
+  "config_version": 1,
+  "kind": "report",
+  "feedback_kind": "gpio",
+  "states": {
+    "heater": null,
+    "light": false,
+    "cooling_fan": null,
+    "exhaust_fan": true
+  }
+}

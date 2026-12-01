@@ -1,0 +1,77 @@
+{
+  "package_version": "2.0.0-staging-proposal.1",
+  "baseline": "26cd1f6",
+  "integration_contract": "phase8_4_demo_v2",
+  "integration_schema_version": 2,
+  "hardware_approved": false,
+  "physical_commands_enabled": false,
+  "existing_wire_changed": false,
+  "classification": "FIRMWARE_DECISION_REQUIRED",
+  "legacy_lock": "../contract-lock.json",
+  "topics": {
+    "config": {
+      "suffix": "/integration/v2/config/threshold",
+      "qos": 1,
+      "retained": true,
+      "state": "proposal_not_connected"
+    },
+    "light-command": {
+      "suffix": "/integration/v2/actuator/set",
+      "qos": 1,
+      "retained": false,
+      "state": "proposal_not_connected"
+    },
+    "report": {
+      "suffix": "/integration/v2/actuator/status",
+      "qos": 1,
+      "retained": false,
+      "state": "proposal_not_connected"
+    },
+    "ack": {
+      "suffix": "/integration/v2/ack",
+      "qos": 1,
+      "retained": false,
+      "state": "proposal_not_connected"
+    },
+    "display": {
+      "suffix": "/integration/v2/display",
+      "qos": 1,
+      "retained": false,
+      "state": "proposal_not_connected"
+    }
+  },
+  "schemas": {
+    "config.json": "bcca7d9b13179c90de43f795dded1cfa89a96e916fe7037d9e660fa9860a3266",
+    "light-command.json": "1510037fdfc43a68bad712bbfc1cdaf8a388c8d2be07485f740a670ea2f3a149",
+    "report.json": "3859d42b362f4f556d743bf73d1834192b5cec795348ffc145f7c5107aa86723",
+    "ack.json": "38ceed8ad02c377f342f2ce9ff10eae508491bf2180a89b7ced290f076929f20",
+    "display.json": "4eb0186993fadd6e34145f57429d8a423bcb9496b981dee5b53702e3aa9c9c88"
+  },
+  "fixtures": [
+    {
+      "file": "fixtures/config.json",
+      "schema": "config",
+      "sha256": "b27d114d1fa959794deee2ddbdabc80845a5bd91085b9747b578b6783ddde1bc"
+    },
+    {
+      "file": "fixtures/light-command.json",
+      "schema": "light-command",
+      "sha256": "c6542f117b776fd43fa7f31666fb215f17e2b0693ba2cfaffa1156fd19cd7fc5"
+    },
+    {
+      "file": "fixtures/report.json",
+      "schema": "report",
+      "sha256": "229a1341f8089f52fbbde3c5f96f21fd93596e4673710d12cfb1350ec29240dc"
+    },
+    {
+      "file": "fixtures/ack.json",
+      "schema": "ack",
+      "sha256": "aa5c58055d0401f39fe41a63cd9cdb63136851ab49b3cc8b624232d3d125b0be"
+    },
+    {
+      "file": "fixtures/display.json",
+      "schema": "display",
+      "sha256": "1330a34381576c35278d5db0a012639caaf69e8016f0ce49e721669f3a169be3"
+    }
+  ]
+}

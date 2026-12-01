@@ -1,4 +1,4 @@
-#if __has_include("config.local.h")
+#if !defined(POULTRIQ_EXAMPLE_ONLY) && __has_include("config.local.h")
 #include "config.local.h"
 #endif
 #include "config.example.h"
@@ -57,39 +57,35 @@ void render(uint32_t now) {
     return;
   }
   char lines[4][21] = {};
-  unsigned page = (now / 4000) % 5;
-  const auto &d = runtime.display;
-  bool remote = FW_DRAFT_DISPLAY && runtime.clockValid() &&
-                d.valid(runtime.nowSeconds() * 1000000) &&
-                !poultry::elapsed(now, runtime.displayReceived, 30000);
+  const int64_t utc = runtime.nowSeconds();
+  bool clock = runtime.clockValid();
+  double indoor = NAN, outside = NAN;
+  bool remote = false;
+#if FW_V2_INTEGRATION
+  remote = clock && !poultry::elapsed(now, runtime.displayV2Received, 30000);
   if (remote) {
-    if (page < 3) {
-      unsigned a = page * 2;
-      const char *labels[] = {"In T", "Out T", "In RH", "Out RH", "Gas ADC", "Lux"};
-      const char *units[] = {"C", "C", "%", "%", "", "lx"};
-      poultry::metricLine(lines[0], 21, labels[a], d.values[a], units[a]);
-      poultry::metricLine(lines[1], 21, labels[a + 1], d.values[a + 1], units[a + 1]);
-    } else {
-      unsigned a = (page - 3) * 2;
-      const char *labels[] = {"Heater", "Fan1", "Fan2", "Light"};
-      for (unsigned i = 0; i < 2; ++i)
-        snprintf(lines[i], 21, "%s rpt:%s", labels[a + i],
-                 d.actuators[a + i] == poultry::Truth::Unknown
-                     ? "--"
-                     : (d.actuators[a + i] == poultry::Truth::On ? "ON" : "OFF"));
-    }
-  } else {
-    bool fresh = last.seconds > 0 && runtime.clockValid() && last.seconds <= runtime.nowSeconds() &&
-                 !poultry::elapsed(now, last.sampledAt, 300000);
-    unsigned a = (now / 4000) % 3;
-    const char *labels[] = {"Local T", "Local RH", "Local lux"};
-    const char *units[] = {"C", "%", "lx"};
-    poultry::metricLine(lines[0], 21, labels[a], fresh ? last.values[a] : NAN, units[a]);
-    snprintf(lines[1], 21, "Backend: --");
+    indoor = runtime.displayV2.value(0, utc);
+    outside = runtime.displayV2.value(1, utc);
   }
+#elif FW_DRAFT_DISPLAY
+  remote = clock && runtime.display.valid(utc * 1000000) &&
+           !poultry::elapsed(now, runtime.displayReceived, 30000);
+  if (remote) {
+    indoor = runtime.display.values[0];
+    outside = runtime.display.values[1];
+  }
+#endif
+  bool localFresh = clock && poultry::v2::fresh(last.seconds, utc, 30) &&
+                    !poultry::elapsed(now, last.sampledAt, 30000);
+  if (localFresh)
+    outside = last.values[0];
+  char pair[17];
+  poultry::v2::temperaturePair(pair, indoor, outside);
+  snprintf(lines[0], 21, "%s", pair);
+  snprintf(lines[1], 21, "%s", isfinite(indoor) ? "Demo / relay OFF" : "Indoor: --");
   if (FW_LCD_ROWS == 4) {
-    snprintf(lines[2], 21, "Relays: DISABLED");
-    snprintf(lines[3], 21, remote ? "Draft reported only" : "Display feed absent");
+    poultry::metricLine(lines[2], 21, "RH", localFresh ? last.values[1] : NAN, "%");
+    poultry::metricLine(lines[3], 21, "Lux", localFresh ? last.values[2] : NAN, "lx");
   }
   for (unsigned row = 0; row < FW_LCD_ROWS; ++row) {
     char padded[21];

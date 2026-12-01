@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "contract": "phase8_4_demo_v2",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_A",
+  "message_id": "00000000-0000-4000-8000-000000000003",
+  "boot_id": "00000000-0000-4000-8000-000000000002",
+  "sequence": 1,
+  "sent_at": "2026-12-01T08:00:00Z",
+  "config_version": 1,
+  "kind": "ack",
+  "configuration_message_id": "00000000-0000-4000-8000-000000000001",
+  "payload_hash": "0982c35a30fd8f4cd311d24c4dd1e986182a8196cec3bfe87a8b112d7c93945a",
+  "status": "applied"
+}

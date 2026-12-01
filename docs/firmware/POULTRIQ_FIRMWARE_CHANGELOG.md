@@ -1,5 +1,26 @@
 # Firmware contract changelog
 
+## 1 Desember 2026 — 2.0.0-staging-proposal.1 (FASE A)
+
+Additive [kontrak V2](POULTRIQ_FIRMWARE_CONTRACT_V2.md), bukan penggantian package V1
+`1.0.0-staging-proposal.1`. Source baseline `26cd1f6`; lock V1 tidak diubah, lock V2 terpisah.
+
+| Classification | Before / after | Dampak firmware dan acceptance |
+| --- | --- | --- |
+| NO_FIRMWARE_CHANGE | P/telemetry + P/status, REST settings/lighting/chart/CSV dan command 409 -> identik | Tidak perlu update firmware untuk tetap mengirim telemetry existing; tidak ada rename/data migration |
+| FIRMWARE_DECISION_REQUIRED | Config V1 operational/lighting_lux -> proposed P/integration/v2/config/threshold, explicit thermal hysteresis dan simulated gas | Before `contracts/firmware/fixtures/config-operational.json`; after `contracts/firmware/v2/fixtures/config.json`. ESP32 edge authority, NVS/version/hash/TTL perlu penerimaan tim; belum publisher |
+| FIRMWARE_DECISION_REQUIRED | heating_lamp/lighting_lamp/dua ventilation fans -> heater/light/cooling_fan/exhaust_fan | Before V1 report fixture; after V2 report fixture. GPIO target 25/26/27/32 berbeda dari histori. Fan adapter unknown tanpa human-verified role mapping; wajib verifikasi wiring/polaritas |
+| FIRMWARE_DECISION_REQUIRED | Draft light blocked tanpa wire set aktif -> proposed light-command.json pada scoped actuator/set | Light only, nonretained, request UUID, boot/version/expiry; auth, command replay store dan ACK delivery nyata belum dihubungkan |
+| FIRMWARE_DECISION_REQUIRED | V1 ack/display fixture -> V2 ack/display fixture | ACK config menggunakan UUID ref dan schema 2; LCD dua suhu, unavailable=null, expiry. Receiver/session/provisioning dan LCD perlu keputusan lanjutan |
+| FIRMWARE_SYNC_REQUIRED | Setelah proposal disahkan -> implementasi parser/state-machine/NVS/ACK V2 | Pekerjaan FASE B/C; unit PHP bukan bukti firmware telah mengikuti V2 atau relay bekerja |
+
+Semua before/after payload lengkap memiliki fixture versioned dan checksum, divalidasi oleh
+`V2ContractTest`. Model `DemoControlPreview` tidak di-bind ke `ControlEngine`, dispatcher atau
+provider. ADC tidak dikonversi ppm/lux. Tidak ada firmware/credential/API/migration yang diedit.
+Threshold hanya demo tanpa hewan hidup; tidak ada persetujuan hardware dari hasil tes.
+
+## Riwayat V1
+
 25 November 2026, package 1.0.0-staging-proposal.1. **Tidak ada firmware yang dimodifikasi atau diapprove.** Phase8.2 mengunci existing telemetry v1 + Phase8 draft; tidak mengaktifkan broker produksi. Item SYNC berikut merekonsiliasi firmware lama dengan baseline Phase7/8/8.1, bukan klaim perubahan wire breaking baru pada Phase8.2.
 
 ## PERUBAHAN BACKEND YANG WAJIB DISAMAKAN DI CODING ARDUINO

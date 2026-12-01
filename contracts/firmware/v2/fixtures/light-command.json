@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "contract": "phase8_4_demo_v2",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_A",
+  "kind": "command",
+  "request_id": "00000000-0000-4000-8000-000000000004",
+  "boot_id": "00000000-0000-4000-8000-000000000002",
+  "config_version": 1,
+  "actuator": "light",
+  "mode": "manual",
+  "desired_state": true,
+  "retained": false,
+  "generated_at": "2026-12-01T08:00:00Z",
+  "expires_at": "2026-12-01T08:00:30Z"
+}
