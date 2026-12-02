@@ -16,9 +16,7 @@ class IntegrationLive extends Command
     public function handle(Worker $worker): int
     {
         try {
-            if ($this->option('profile')) {
-                Profile::load((string) $this->option('profile'));
-            }
+            Profile::loadRuntime($this->option('profile') ? (string) $this->option('profile') : null);
             Preflight::check();
         } catch (\Throwable) {
             $this->error('NO-GO: isolated staging preflight failed. No broker connection.');

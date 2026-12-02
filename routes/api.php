@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\SensorController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Middleware\LoadStagingProfile;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -49,12 +50,12 @@ Route::prefix('v1')->group(function () {
         Route::get('coops/{coop}/integration/deliveries', [IntegrationController::class, 'delivery']);
         Route::get('coops/{coop}/integration/monitoring', [IntegrationController::class, 'monitoring']);
         Route::post('coops/{coop}/actuator/commands', [IntegrationController::class, 'command']);
-        Route::get('coops/{coop}/integration/v2/configuration', [IntegrationV2Controller::class, 'configuration']);
-        Route::put('coops/{coop}/integration/v2/configuration', [IntegrationV2Controller::class, 'update']);
-        Route::post('coops/{coop}/integration/v2/light/commands', [IntegrationV2Controller::class, 'command']);
-        Route::get('coops/{coop}/integration/v2/monitoring', [IntegrationV2Controller::class, 'monitoring']);
-        Route::get('coops/{coop}/integration/v2/deliveries', [IntegrationV2Controller::class, 'deliveries']);
-        Route::get('coops/{coop}/integration/v2/notifications', [IntegrationV2Controller::class, 'notifications']);
+        Route::get('coops/{coop}/integration/v2/configuration', [IntegrationV2Controller::class, 'configuration'])->middleware(LoadStagingProfile::class);
+        Route::put('coops/{coop}/integration/v2/configuration', [IntegrationV2Controller::class, 'update'])->middleware(LoadStagingProfile::class);
+        Route::post('coops/{coop}/integration/v2/light/commands', [IntegrationV2Controller::class, 'command'])->middleware(LoadStagingProfile::class);
+        Route::get('coops/{coop}/integration/v2/monitoring', [IntegrationV2Controller::class, 'monitoring'])->middleware(LoadStagingProfile::class);
+        Route::get('coops/{coop}/integration/v2/deliveries', [IntegrationV2Controller::class, 'deliveries'])->middleware(LoadStagingProfile::class);
+        Route::get('coops/{coop}/integration/v2/notifications', [IntegrationV2Controller::class, 'notifications'])->middleware(LoadStagingProfile::class);
         Route::post('push/tokens', [PushTokenController::class, 'store']);
         Route::delete('push/tokens/{token}', [PushTokenController::class, 'destroy']);
         Route::get('push/deliveries', [PushTokenController::class, 'deliveries']);

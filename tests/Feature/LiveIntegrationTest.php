@@ -77,6 +77,80 @@ class LiveIntegrationTest extends V2TestCase
         $this->app->forgetInstance(Transport::class);
     }
 
+    public function test_runtime_profile_api_and_worker_share_digest_and_restore_request_config(): void
+    {
+        $defaults = config('integration_live');
+        $this->enable();
+        $settings = config('integration_live');
+        config(['integration_live' => $defaults]);
+        $file = tempnam(sys_get_temp_dir(), 'poultriq-profile-');
+        file_put_contents($file, json_encode($settings));
+        chmod($file, 0600);
+        putenv('POULTRIQ_STAGING_PROFILE='.$file);
+        putenv('POULTRIQ_STAGING_PROFILE_SHA256='.hash_file('sha256', $file));
+        try {
+            $this->asUser($this->admin)->getJson($this->uri('configuration'))
+                ->assertOk()->assertJsonPath('data.signed_staging_delivery_enabled', true)
+                ->assertJsonPath('data.physical_commands_enabled', false);
+            $this->assertSame($defaults, config('integration_live'));
+            $input = ['device_identifier' => 'ESP32_DEVICE_A', 'expected_config_version' => 0,
+                'ttl_seconds' => 3600, 'settings' => $this->settingsV2()];
+            $this->putJson($this->uri('configuration'), $input)->assertOk();
+            $this->assertDatabaseHas('v2_deliveries', ['transport_channel' => 'signed_staging', 'status' => 'pending']);
+            $this->assertSame([], $this->sent);
+            $this->assertSame($defaults, config('integration_live'));
+            $this->putJson($this->uri('configuration'), $input)->assertStatus(409);
+            $this->asUser($this->user)->putJson($this->uri('configuration'), $input)->assertForbidden();
+            $this->asUser($this->outsider)->getJson($this->uri('configuration'))->assertForbidden();
+            $this->assertSame($defaults, config('integration_live'));
+            $this->asUser($this->admin)->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])
+                ->withHeader('X-Forwarded-For', '127.0.0.1')->getJson($this->uri('configuration'))->assertStatus(503);
+            $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1']);
+            $this->artisan('integration:v21-staging', ['--preflight' => true])->assertExitCode(0);
+            $this->assertSame($settings, config('integration_live'));
+            config(['integration_live' => $defaults]);
+            file_put_contents($file, json_encode(array_replace($settings, ['client_id' => 'changed'])));
+            $this->getJson($this->uri('configuration'))->assertStatus(503);
+            $this->artisan('integration:v21-staging', ['--preflight' => true])->assertExitCode(1);
+            $this->assertSame($defaults, config('integration_live'));
+            $this->assertSame([], $this->sent);
+        } finally {
+            putenv('POULTRIQ_STAGING_PROFILE');
+            putenv('POULTRIQ_STAGING_PROFILE_SHA256');
+            unlink($file);
+        }
+    }
+
+    public function test_invalid_profile_is_atomic_and_incomplete_runtime_profile_fails_closed(): void
+    {
+        $defaults = config('integration_live');
+        $file = tempnam(sys_get_temp_dir(), 'poultriq-profile-');
+        file_put_contents($file, json_encode(['v2_enabled' => true, 'physical_outputs' => true]));
+        chmod($file, 0600);
+        try {
+            $this->reject(fn () => Profile::load($file));
+            $this->assertSame($defaults, config('integration_live'));
+            putenv('POULTRIQ_STAGING_PROFILE='.$file);
+            $this->reject(fn () => Profile::loadRuntime());
+            $this->assertSame($defaults, config('integration_live'));
+            $this->enable();
+            $incomplete = config('integration_live');
+            unset($incomplete['client_id']); // Otherwise valid; must not inherit a process-specific value.
+            config(['integration_live' => $defaults]);
+            file_put_contents($file, json_encode($incomplete));
+            putenv('POULTRIQ_STAGING_PROFILE_SHA256='.hash_file('sha256', $file));
+            $this->reject(fn () => Profile::loadRuntime());
+            $this->assertSame($defaults, config('integration_live'));
+            putenv('POULTRIQ_STAGING_PROFILE='.base_path('composer.json'));
+            putenv('POULTRIQ_STAGING_PROFILE_SHA256='.hash_file('sha256', base_path('composer.json')));
+            $this->reject(fn () => Profile::loadRuntime());
+        } finally {
+            putenv('POULTRIQ_STAGING_PROFILE');
+            putenv('POULTRIQ_STAGING_PROFILE_SHA256');
+            unlink($file);
+        }
+    }
+
     private function hello(int $sequence = 1, string $device = 'ESP32_DEVICE_A'): array
     {
         return ['schema_version' => 2, 'contract' => 'phase8_4_demo_v2_1', 'kind' => 'session_hello',

@@ -1,7 +1,7 @@
 ; EXAMPLE ONLY; not installed. Must pass isolated DB/broker preflight first.
 [program:poultriq-signed-staging]
 directory=/srv/poultriq-staging
-command=/usr/bin/php artisan integration:v21-staging --profile=/run/poultriq-staging/profile.json
+command=/usr/bin/php artisan integration:v21-staging
 user=poultriq-staging
 autostart=false
 autorestart=unexpected
@@ -15,3 +15,5 @@ redirect_stderr=true
 stdout_logfile=/var/log/poultriq-staging-worker.log
 ; APP_ENV=staging and isolated DB env must be set by a protected service environment.
 ; Do not reuse production .env, V1 client_id, cache namespace or queue identity.
+; Supply POULTRIQ_STAGING_PROFILE and POULTRIQ_STAGING_PROFILE_SHA256 via protected
+; service environment, identically to the loopback API process. No inline secrets.

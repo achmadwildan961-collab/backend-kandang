@@ -1,6 +1,7 @@
-# POULTRIQ Phase E — handoff tim VM, NO-GO deployment
+# POULTRIQ Phase E â€” handoff tim VM, NO-GO deployment
 
-Tanggal: 2 Desember 2026. Baseline source `e6c1892`. Informasi VM1/VM2/VM3 berasal dari
+Tanggal: 2 Desember 2026. Finalisasi software terhadap HEAD lokal `0a924dc`;
+lihat `../POULTRIQ_PHASE_E_SOFTWARE_FINAL_CHECKPOINT.md` untuk hasil run terbaru. Informasi VM1/VM2/VM3 berasal dari
 laporan tim; **tidak ada akses atau perubahan VM selama pekerjaan ini**. Source integrasi tersedia
 untuk staging loopback, bukan izin mengaktifkan broker/relay produksi. Lihat checkpoint E untuk tes aktual.
 
@@ -26,7 +27,7 @@ Migration hanya dieksekusi dalam database tes disposable. Tidak menyentuh sejara
 ## Identitas, topik, akun dan TLS
 
 Framing E1 dan aturan byte MAC: [kontrak extension](firmware/POULTRIQ_PHASE_E_SIGNED_TRANSPORT.md).
-Schema/fixture/lock V1/V2/V2.1 lama tidak diubah. Frame baru pada topic tambahan `/integration/v2/signed/…`
+Schema/fixture/lock V1/V2/V2.1 lama tidak diubah. Frame baru pada topic tambahan `/integration/v2/signed/â€¦`
 membungkus byte payload JSON asli. MAC per-device mengikat logical topic, arah, kebijakan retain dan payload.
 `Live\Identity` hanya dibuat setelah MAC cocok serta registry/coop/type valid. Config key dicabut/dirotasi
 dan proses direstart untuk revocation; perubahan coop/type/registry diperiksa lagi di transaksi.
@@ -87,9 +88,35 @@ Setelah review isolated lab, isi kedua enable flag, acceptance `phase_e_isolated
 yang telah dicek, password serta devices berisi coop_id1/type/key sesuai kontrak. Perubahan satu boolean
 tidak cukup. Jalankan dengan environment proses tersendiri APP_ENV=staging, DB_* khusus test DB,
 CACHE_STORE=file/database/redis dan namespace terpisah; jangan memakai .env proyek/VM3.
-Loader profil tidak mengubah DB config. Aplikasi/API staging yang menyimpan configuration/intent
-harus memuat profil yang sama melalui bootstrap staging terproteksi (`Live\Profile::load`), setelah
-boot config dan sebelum menerima request. Bootstrap/deployment web staging tersebut belum dipasang.
+Loader profil tidak mengubah DB config. Middleware `LoadStagingProfile` kini tersedia hanya untuk
+keenam route `integration/v2`, sesudah autentikasi/active; policy Admin/coop tetap berlaku.
+Aktivasi software API staging memakai **environment proses**, bukan request/header atau `.env`:
+
+```text
+POULTRIQ_STAGING_PROFILE=/run/poultriq-staging/profile.json
+POULTRIQ_STAGING_PROFILE_SHA256=<SHA256 file final yang direview>
+```
+
+Set pasangan yang sama pada API dan worker. Worker memuat pasangan ini otomatis; `--profile` jika
+masih diberikan harus menunjuk file yang sama. Profil pinned harus berisi seluruh field contoh,
+berada di luar repository/document root, owner-only, <=8192 byte, dan lulus semua preflight lama.
+Hash diperiksa atas byte yang benar-benar dibaca. File berubah tanpa digest baru ditolak;
+config dikembalikan jika validasi gagal dan setelah request API, termasuk exception downstream.
+Environment hanya sebelah/blank, profil invalid, production environment, atau koneksi API dengan
+REMOTE_ADDR selain 127.0.0.1 ditolak 503 generik. Forwarded headers tidak membuka pembatasan.
+Default tanpa pasangan env tetap OFF. Tidak ada secret/path yang dikembalikan di respons.
+
+Gunakan web listener staging yang benar-benar bind loopback; jangan meneruskan proxy publik ke
+listener ini. Target runtime PHP-FPM/request-isolated; Octane/coroutine concurrency belum diterima.
+Konfigurasi DB test, cache/namespace dan APP_ENV harus sama di service API dan worker. Jangan
+memasukkan profil secret ke config cache/log. Windows DACL owner-only wajib diverifikasi operator;
+mode POSIX diperiksa otomatis. API tidak membuka MQTT dan hanya menyimpan pending outbox.
+
+Saat rotasi: hentikan API staging + worker, cabut akun/key lama, tulis profil final owner-only,
+review hash/ACL, pasang digest yang sama di kedua service dan restart keduanya. Worker memakai
+snapshot startup; tidak ada hot reload otomatis. `--profile` tanpa pasangan env tetap tersedia
+untuk preflight/CLI isolated legacy; jangan memakai mode tersebut untuk deployment API+worker
+bersama. Bootstrap service/web **belum dipasang** dan bukan izin deployment.
 Jika API masih default, configuration tersimpan blocked dan sengaja tidak akan dikirim; simpan versi
 baru melalui Admin setelah lingkungan staging dikonfigurasi. Jangan bulk-update blocked menjadi pending.
 
@@ -123,13 +150,13 @@ tetapi sebelum pencatatan menghasilkan pengiriman ulang payload/ID yang sama, di
 device/receipt dedup wajib. Revalidation memperkecil race supersession, bukan jaminan exactly-once
 terhadap proses lain. Uji concurrency broker/DB nyata dan boot race tetap gerbang sebelum deployment.
 
-## Backup, migrasi dan rollback — rencana, bukan eksekusi VM
+## Backup, migrasi dan rollback â€” rencana, bukan eksekusi VM
 
 1. Tim mencatat commit/dependency aktual VM2 (laporan:26cd1f6), git status dan service config; jangan
    menimpa perubahan lokal. Persetujuan deployment baru diperlukan untuk VM1/VM2/VM3.
 2. Backup DB VM3 + secret/service config dengan akses terbatas; verifikasi checksum dan **restore** ke
    instance disposable. Keberadaan backup saja bukan bukti bisa dipulihkan.
-3. Dry-run migrasi A–C/V2/V2.1 dan E pada hasil restore. E menambah channel/lease; tidak backfill history,
+3. Dry-run migrasi Aâ€“C/V2/V2.1 dan E pada hasil restore. E menambah channel/lease; tidak backfill history,
    tidak reinterpretasi ADC sebagai lux/ppm. Periksa indexes/foreign keys dan native MySQL transactions.
 4. Jadwalkan migrasi VM hanya sesudah approval; seluruh live gate tetap OFF dan V1 ingestion dipantau.
 5. Jika rollback aplikasi: hentikan worker E, cabut profil/key/broker account E, kembali ke kode sebelumnya

@@ -1,30 +1,5 @@
 <?php
 
-// Explicit local smoke only: PHASE_E_MYSQL_TEST=1 php tests/Support/phase_e_mysql.php
-// Checks server datadir BEFORE creating or migrating any schema. No project DB fallback.
-if (getenv('PHASE_E_MYSQL_TEST') !== '1') {
-    exit("Isolated MySQL smoke not requested.\n");
-}
-$root = dirname(__DIR__, 2);
-$expected = realpath($root.'/.runtime/phase8-4-e/mysql/data');
-if (! $expected) {
-    throw new RuntimeException('Create the disposable server first.');
-}
-$pdo = new PDO('mysql:host=127.0.0.1;port=33387;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$normalize = fn ($s) => strtolower(rtrim(str_replace('\\', '/', $s), '/'));
-if ($normalize($pdo->query('SELECT @@datadir')->fetchColumn()) !== $normalize($expected)) {
-    throw new RuntimeException('Refusing non-disposable MySQL server.');
-}
-$pdo->exec('CREATE DATABASE IF NOT EXISTS smart_kandang_test');
-foreach (['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '33387',
-    'DB_DATABASE' => 'smart_kandang_test', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '', 'DB_URL' => '',
-    'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'SESSION_DRIVER' => 'array'] as $k => $v) {
-    putenv("$k=$v");
-    $_ENV[$k] = $_SERVER[$k] = $v;
-}
-require $root.'/vendor/autoload.php';
-$app = require $root.'/bootstrap/app.php';
-$app->make(Kernel::class)->bootstrap();
 use App\Models\Coop;
 use App\Models\User;
 use App\Services\Firmware\StagingMqttClient;
@@ -39,6 +14,35 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+
+// Explicit local smoke only: PHASE_E_MYSQL_TEST=1 php tests/Support/phase_e_mysql.php
+// Checks server datadir BEFORE creating or migrating any schema. No project DB fallback.
+if (getenv('PHASE_E_MYSQL_TEST') !== '1') {
+    exit("Isolated MySQL smoke not requested.\n");
+}
+$root = dirname(__DIR__, 2);
+$expected = realpath(getenv('PHASE_E_MYSQL_DATADIR') ?: $root.'/.runtime/phase8-4-e/mysql/data');
+if (! $expected) {
+    throw new RuntimeException('Create the disposable server first.');
+}
+$pdo = new PDO('mysql:host=127.0.0.1;port=33387;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$normalize = fn ($s) => strtolower(rtrim(str_replace('\\', '/', $s), '/'));
+if (! str_starts_with($normalize($expected), $normalize(realpath($root.'/.runtime')).'/')) {
+    throw new RuntimeException('Disposable datadir must be inside workspace .runtime.');
+}
+if ($normalize($pdo->query('SELECT @@datadir')->fetchColumn()) !== $normalize($expected)) {
+    throw new RuntimeException('Refusing non-disposable MySQL server.');
+}
+$pdo->exec('CREATE DATABASE IF NOT EXISTS smart_kandang_test');
+foreach (['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '33387',
+    'DB_DATABASE' => 'smart_kandang_test', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '', 'DB_URL' => '',
+    'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'SESSION_DRIVER' => 'array'] as $k => $v) {
+    putenv("$k=$v");
+    $_ENV[$k] = $_SERVER[$k] = $v;
+}
+require $root.'/vendor/autoload.php';
+$app = require $root.'/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
 
 $check = function (bool $ok, string $name) {
     if (! $ok) {

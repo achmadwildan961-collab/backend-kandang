@@ -1,0 +1,28 @@
+# POULTRIQ — MQTT PEER MIRROR (LAB READ-ONLY)
+
+## Apa yang benar-benar dikerjakan
+
+1. Indoor tetap mengirim V1 telemetry biasa ke broker. Outdoor membuat koneksi MQTT **kedua** (subscribe ke topic tepat milik Indoor), memvalidasi pesan dan menghitung rata-rata **5 dari 5** DHT22 fresh; hasil tampil di LCD baris 1 dengan AHT20 lokal.
+2. Outdoor tetap mengirim V1 telemetry biasa. Indoor membuat koneksi MQTT **kedua** ke topic milik Outdoor, membaca BH1750 lux, menghitung DEMAND lampu berdasarkan lux (<50 ON; >150 OFF; 50–150 hold), dan menampilkannya di Serial. **Tidak menggerakkan GPIO32.**
+3. LCD baris 2 menampilkan `L:-- REQ:ON` atau `L:-- REQ:OFF`. `L:--` artinya status lampu fisik belum dapat diverifikasi. `REQ:` hanya simulasi kebutuhan penerangan, **bukan bukti lampu menyala**.
+4. Tidak mengubah config.local.h, IP, Wi-Fi, password, nomor pin, identitas, dan format telemetry Laravel V1.
+5. Integrasi MQTT V2/V2.1 Laravel tidak diubah dan tetap tunduk pada live gate yang ada.
+
+## Cara memasang tanpa isi ulang konfigurasi
+
+**Jangan ganti seluruh folder sketch atau menghapus config.local.h.**
+
+- Untuk Indoor: tutup Arduino IDE, salin tiga file dari folder `indoor_esp32` paket ini ke **folder sketch indoor yang sudah ada**, menimpa hanya `indoor_esp32.ino`, tambahkan dua .h baru. `config.local.h` lama biarkan.
+- Untuk Outdoor: sama, salin tiga file dari `outdoor_nodemcu` paket ini ke **folder sketch outdoor yang sudah ada**. `config.local.h` lama biarkan.
+- Pastikan library `PoultriqProtocol` sama dengan backend-kandang dev, dan MQTT 2.5.2 + ArduinoJson 7.4.3 terpasang.
+- Compile ESP32 Dev Module dan NodeMCU 1.0; kalau gagal jangan upload; kirim log Compile.
+- Tes secara bertahap: ESP32 send -> MQTT broker -> NodeMCU subscribe, lalu NodeMCU send -> broker -> ESP32 subscribe. Lihat `[PEER] Subscribed`, `[PEER] Indoor average`, `[PEER] Outdoor BH1750`, dan `[PEER LIGHT PREVIEW]` di Serial.
+
+## Syarat dan batasan
+
+- Mode peer lab aktif **hanya** pada konfigurasi jaringan lokal `FW_NETWORK_ENABLED=1`, `FW_DEVELOPMENT=1`, `FW_MQTT_TLS=0`. Tidak aktif pada firmware default atau profil TLS.
+- Komunikasi tidak terjadi langsung lewat kabel antar board. **Keduanya tetap memakai broker MQTT yang sama**. Harus ada izin subscribe peer V1 telemetry pada ACL broker. Jika tidak, `[PEER]` akan gagal; jangan melemahkan ACL production.
+- Receiver hanya menerima topik exact same-coop, schema V1 dan timestamp fresh <30 detik. Tidak ada aktuasi dari data peer yang tidak terotentikasi secara terpisah.
+- Firmware ini belum terbukti compile Arduino core asli atau diuji MQTT pada board; host C++ hanya memvalidasi helper keputusan lampu. Perlu Verify/Compile Arduino IDE.
+- **Driver relay masih DisabledRelays, tidak dipaksa ON.** Agar lampu 12V menyala sungguhan perlu approval relay 5V dan coding driver GPIO aman; backend Phase E live config/command/report untuk lampu juga perlu diaktifkan secara terverifikasi.
+- Sesuai arsitektur akhir, Laravel adalah otoritas penerangan AUTO/MANUAL; mirror hanya bantuan diagnostik untuk tes komunikasi dua perangkat. Jangan menganggap preview peer sebagai status atau otoritas aktuator produksi.
