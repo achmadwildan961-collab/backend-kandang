@@ -1,0 +1,10 @@
+{
+  "package_version": "e1-staging-only",
+  "baseline": "e6c1892",
+  "format": "64-lowercase-hex-HMAC + LF + unchanged-strict-JSON",
+  "algorithm": "HMAC-SHA256",
+  "max_frame_bytes": 2048,
+  "physical_outputs": false,
+  "legacy_contracts_changed": false,
+  "vectors_sha256": "7f2add801e7b5aff4854980ce32f2a861ae5c93524d0b1682c0b9b098535363e"
+}

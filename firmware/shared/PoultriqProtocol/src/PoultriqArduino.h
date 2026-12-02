@@ -8,6 +8,7 @@
 #include "PoultriqSensors.h"
 #include "PoultriqV2.h"
 #include "PoultriqV21.h"
+#include "PoultriqSigned.h"
 #if defined(ESP32)
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -357,10 +358,29 @@ class Runtime {
     return topic(out, TopicBytes, FW_COOP_ID, FW_DEVICE_IDENTIFIER, suffix);
   }
   bool publish(const char *t, const char *p) {
+#if FW_E_SIGNED_TRANSPORT
+    if (strstr(t, "/integration/v2/")) {
+      // Member storage avoids adding a 2KiB frame to the ESP8266 stack.
+      return signedwire::route(t, signedTopic_, sizeof(signedTopic_)) &&
+             signedwire::frame(t, p, "up", FW_E_SIGNING_KEY, signedFrame_, sizeof(signedFrame_)) &&
+             mqtt_.publish(signedTopic_, signedFrame_, false, 1);
+    }
+#endif
     // 256dpi MQTT 2.5.2: QoS1 returns only after PUBACK (bounded timeout).
     // This is NOT Laravel ingestion, device apply or physical feedback.
     return strlen(t) + strlen(p) + 8 < PayloadBytes + TopicBytes + 8 &&
            mqtt_.publish(t, p, false, 1);
+  }
+#if FW_E_SIGNED_TRANSPORT
+  char signedFrame_[2049] = {}, signedTopic_[TopicBytes] = {};
+#endif
+  bool subscribeV2(const char *t) {
+#if FW_E_SIGNED_TRANSPORT
+    return signedwire::route(t, signedTopic_, sizeof(signedTopic_)) &&
+           mqtt_.subscribe(signedTopic_, 1);
+#else
+    return mqtt_.subscribe(t, 1);
+#endif
   }
   void received(char *t, char *bytes, int count) {
     bool retained = false;
@@ -371,6 +391,25 @@ class Runtime {
     if (inboundLength_ || count <= 0 || size_t(count) >= sizeof(inbound_) ||
         strlen(t) >= sizeof(inboundTopic_))
       return;
+#if FW_E_SIGNED_TRANSPORT
+    if (strstr(t, "/integration/v2/")) {
+      char logical[TopicBytes];
+      if (!signedwire::logical(t, logical, sizeof(logical)) ||
+          !signedwire::verify(logical, bytes, size_t(count), "down", FW_E_SIGNING_KEY))
+        return;
+      // All non-config messages are non-retained. Config may arrive RETAIN=0 or 1.
+      if (retained && !strstr(logical, "/config/threshold"))
+        return;
+      strcpy(inboundTopic_, logical);
+      count -= 65;
+      bytes += 65;
+      memcpy(inbound_, bytes, count);
+      inbound_[count] = 0;
+      inboundLength_ = size_t(count);
+      inboundRetained_ = retained;
+      return;
+    }
+#endif
     memcpy(inbound_, bytes, count);
     inbound_[count] = 0;
     strcpy(inboundTopic_, t);
@@ -428,16 +467,15 @@ class Runtime {
 #if FW_V2_INTEGRATION
 #if FW_V21_INTEGRATION
     if (!v21::topic(t, sizeof(t), FW_COOP_ID, FW_DEVICE_IDENTIFIER, "session/ready") ||
-        !mqtt_.subscribe(t, 1))
+        !subscribeV2(t))
       ok = false;
 #endif
     if (board_ == Board::Indoor) {
       for (auto suffix : {"config/threshold", "actuator/set"})
-        if (!v2::topic(t, sizeof(t), FW_COOP_ID, FW_DEVICE_IDENTIFIER, suffix) ||
-            !mqtt_.subscribe(t, 1))
+        if (!v2::topic(t, sizeof(t), FW_COOP_ID, FW_DEVICE_IDENTIFIER, suffix) || !subscribeV2(t))
           ok = false;
     } else if (!v2::topic(t, sizeof(t), FW_COOP_ID, FW_DEVICE_IDENTIFIER, "display") ||
-               !mqtt_.subscribe(t, 1))
+               !subscribeV2(t))
       ok = false;
 #endif
 #if FW_DRAFT_INTEGRATION

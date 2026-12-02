@@ -1,4 +1,5 @@
 #include <PoultriqV21.h>
+#include <PoultriqSigned.h>
 #include "../outdoor_nodemcu/config.example.h"
 #include <iostream>
 #include <string>
@@ -9,6 +10,23 @@ void run(JsonDocument &in, JsonDocument &out) {
   uint32_t coop = in["coop"] | 1;
   int64_t now = in["now"] | int64_t(1796119200);
   const char *raw = in["raw"] | "";
+  if (same(mode, "signed")) {
+    char frame[4096], route[224], logical[224];
+    const char *topic = in["topic"] | "", *key = in["key"] | "",
+               *direction = in["direction"] | "up";
+    bool ok = signedwire::frame(topic, raw, direction, key, frame, sizeof(frame)) &&
+              signedwire::route(topic, route, sizeof(route)) &&
+              signedwire::logical(route, logical, sizeof(logical));
+    out["ok"] = ok;
+    if (ok) {
+      out["frame"] = frame;
+      out["topic"] = route;
+      out["logical"] = logical;
+      const char *check = in["verify"] | frame;
+      out["verified"] = signedwire::verify(topic, check, strlen(check), direction, key);
+    }
+    return;
+  }
   if (same(mode, "mapping")) {
     auto p = out["pins"].to<JsonObject>();
     p["heater"] = v2::HeaterPin;

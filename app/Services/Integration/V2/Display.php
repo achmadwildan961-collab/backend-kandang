@@ -4,6 +4,7 @@ namespace App\Services\Integration\V2;
 
 use App\Models\Coop;
 use App\Models\Device;
+use App\Services\Integration\Live\Channel;
 use App\Services\SensorAggregationService;
 use Illuminate\Support\Facades\DB;
 
@@ -11,7 +12,7 @@ class Display
 {
     public function stage(Device $outdoor): ?int
     {
-        if (! Boundary::canPublish()) {
+        if (! Channel::enabled()) {
             return null;
         }
 

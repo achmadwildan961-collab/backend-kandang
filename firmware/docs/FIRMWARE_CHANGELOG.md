@@ -1,5 +1,16 @@
 # Firmware changelog
 
+## Phase E signed staging transport, 2 December 2026
+
+FIRMWARE_SYNC_REQUIRED: raw V2/V2.1 staging topic `P/integration/v2/S` gains an opt-in
+transport at `P/integration/v2/signed/S`, with `HMAC-SHA256 + LF + original JSON` framing.
+NO_FIRMWARE_CHANGE to existing V1/V2/V2.1 JSON/schema/fixtures/locks. See
+[exact signed protocol](../../docs/firmware/POULTRIQ_PHASE_E_SIGNED_TRANSPORT.md) and
+[VM handoff](../../docs/POULTRIQ_PHASE_E_VM_HANDOFF.md). Identity requires a separately
+provisioned per-device key; unsigned/bad-MAC input fails closed in signed builds.
+Flags default OFF, keys empty, physical driver unchanged and locked OFF. Backend permits
+only isolated loopback staging, not VM/LAN. Broker/hardware acceptance remains pending.
+
 ## Phase 8.4 V2.1 ChangeSet 1, 2 December 2026
 
 See [implementation and limits](../../docs/firmware/POULTRIQ_V2_1_CHANGESET1.md) and root V2.1 checkpoint for actual test evidence.

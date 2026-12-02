@@ -121,3 +121,14 @@ static_assert(FW_HEARTBEAT_MS >= 1000 && FW_HEARTBEAT_MS < 120000,
               "Backend default offline window 120 seconds");
 static_assert(FW_CLOCK_HOLDOVER_MS >= 1000 && FW_CLOCK_HOLDOVER_MS <= 86400000,
               "Bounded clock holdover");
+
+// Phase E signed framing: opt-in, development only, independently provisioned key.
+#ifndef FW_E_SIGNED_TRANSPORT
+#define FW_E_SIGNED_TRANSPORT 0
+#endif
+#ifndef FW_E_SIGNING_KEY
+#define FW_E_SIGNING_KEY ""
+#endif
+#if FW_E_SIGNED_TRANSPORT && (!FW_V21_INTEGRATION || !FW_DEVELOPMENT)
+#error "Signed staging transport requires V2.1 development build"
+#endif

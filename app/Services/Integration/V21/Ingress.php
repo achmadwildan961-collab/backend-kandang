@@ -7,6 +7,10 @@ use App\Models\Device;
 use App\Services\Firmware\StagingIdentity;
 use App\Services\Firmware\V21\Contract;
 use App\Services\Integration\CanonicalPayload;
+use App\Services\Integration\Live\Channel;
+use App\Services\Integration\Live\Identity;
+use App\Services\Integration\Live\Preflight;
+use App\Services\Integration\Live\ReadyDelivery;
 use App\Services\Integration\MqttTransport;
 use App\Services\Integration\V2\Boundary;
 use App\Services\Integration\V2\Configuration;
@@ -24,7 +28,7 @@ class Ingress
         return "smart-kandang/coops/{$device->coop_id}/devices/{$device->device_identifier}/integration/v2/$suffix";
     }
 
-    public function ingest(Device $authenticatedDevice, string $topic, array $wire, bool $retained = false, ?StagingIdentity $identity = null): array
+    public function ingest(Device $authenticatedDevice, string $topic, array $wire, bool $retained = false, StagingIdentity|Identity|null $identity = null): array
     {
         Boundary::authenticate($authenticatedDevice, $identity);
         $kind = ['session_hello' => 'session-hello', 'command_ack' => 'actuator-ack'][$wire['kind'] ?? ''] ?? null;
@@ -86,7 +90,8 @@ class Ingress
                 $replyId = DB::table('v21_session_replies')->insertGetId(['device_id' => $device->id, 'coop_id' => $device->coop_id,
                     'boot_id' => $wire['boot_id'], 'hello_message_id' => $wire['message_id'], 'hello_sent_at' => Boundary::time($wire['sent_at']),
                     'payload' => CanonicalPayload::encode($ready), 'payload_hash' => hash('sha256', CanonicalPayload::encode($ready)),
-                    'status' => Boundary::canPublish() ? 'pending' : 'blocked',
+                    'transport_channel' => Channel::name(),
+                    'status' => Channel::enabled() ? 'pending' : 'blocked',
                     'expires_at' => Boundary::time($ready['expires_at']), 'created_at' => now(), 'updated_at' => now()]);
                 DB::table('v2_sessions')->where('id', $session->id)->update(['protocol' => 'v2.1']);
                 DB::afterCommit(fn () => $this->publishReady($replyId));
@@ -126,11 +131,14 @@ class Ingress
 
     public function publishReady(int $id): string
     {
+        if (! Boundary::canPublish() && Preflight::enabled()) {
+            return app(ReadyDelivery::class)->dispatch($id);
+        }
         if (! Boundary::canPublish() || DB::transactionLevel() !== 0) {
             return 'blocked';
         }
         $row = DB::table('v21_session_replies')->find($id);
-        if (! $row || $row->attempts >= 3 || ! in_array($row->status, ['pending', 'published'], true)) {
+        if (! $row || $row->transport_channel !== 'simulation' || $row->attempts >= 3 || ! in_array($row->status, ['pending', 'published'], true)) {
             return 'skipped';
         }
         $device = Device::find($row->device_id);

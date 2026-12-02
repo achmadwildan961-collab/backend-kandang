@@ -8,28 +8,29 @@ use App\Models\User;
 use App\Services\Firmware\V2\Contract;
 use App\Services\Integration\CanonicalPayload;
 use App\Services\Integration\IntegrationPolicy;
-use App\Services\Integration\MqttTransport;
+use App\Services\Integration\Live\Channel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Dispatcher
 {
-    public function run(): void
+    public function run(int $limit = 100): void
     {
-        if (! Boundary::canPublish()) {
+        if (! Channel::enabled()) {
             return;
         }
-        $due = DB::table('v2_deliveries')->where(fn ($q) => $q->where('status', 'pending')
+        $due = DB::table('v2_deliveries')->where('transport_channel', Channel::name())->where(fn ($q) => $q->where('status', 'pending')
             ->orWhere(fn ($c) => $c->where('kind', 'config')->whereIn('status', ['published', 'acknowledged'])))
-            ->where(fn ($q) => $q->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now())->orWhere('expires_at', '<=', now()));
-        foreach ($due->orderBy('id')->limit(100)->pluck('id') as $id) {
+            ->where(fn ($q) => $q->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now())->orWhere('expires_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('lease_until')->orWhere('lease_until', '<=', now()));
+        foreach ($due->orderBy('id')->limit(max(1, min(100, $limit)))->pluck('id') as $id) {
             $this->dispatch($id);
         }
     }
 
     public function dispatch(int $id): string
     {
-        if (! Boundary::canPublish()) {
+        if (! Channel::enabled()) {
             return 'blocked';
         }
         // Never publish a snapshot visible only inside an uncommitted transaction.
@@ -37,7 +38,7 @@ class Dispatcher
             return 'uncommitted';
         }
         $candidate = DB::table('v2_deliveries')->find($id);
-        if (! $candidate) {
+        if (! $candidate || $candidate->transport_channel !== Channel::name()) {
             return 'skipped';
         }
         $claim = DB::transaction(function () use ($candidate, $id) {
@@ -68,7 +69,14 @@ class Dispatcher
                 return $this->finish($id, 'failed', $row->published_at ? 'ack_timeout' : 'transport_failed');
             }
             $session = DB::table('v2_sessions')->where('device_id', $device->id)->where('coop_id', $device->coop_id)->where('current', true)->first();
+            if (Channel::name() === 'signed_staging' && (! $session || $session->protocol !== 'v2.1')) {
+                DB::table('v2_deliveries')->where('id', $id)->update(['next_attempt_at' => now()->addSeconds(config('integration_v2.retry_seconds'))]);
+
+                return 'session_unavailable';
+            }
             if ($session && $session->protocol === 'v2.1' && (! $session->enrolled_until || Boundary::time($session->enrolled_until)->lte(now()))) {
+                DB::table('v2_deliveries')->where('id', $id)->update(['next_attempt_at' => now()->addSeconds(config('integration_v2.retry_seconds'))]);
+
                 return 'session_expired';
             }
             // Session authentication is not a heartbeat. Config may bootstrap ACK, but
@@ -95,7 +103,7 @@ class Dispatcher
         }
         [$device, $row, $wire, $token] = $claim;
         try {
-            app(MqttTransport::class)->publish(Boundary::topic($device, $row->kind), $wire, $row->kind === 'config', $row->message_id);
+            Channel::publish(Boundary::topic($device, $row->kind), $wire, $row->kind === 'config', $row->message_id);
             $changed = DB::table('v2_deliveries')->where('id', $id)->where('lease_token', $token)
                 ->update(['status' => $row->status === 'acknowledged' ? 'acknowledged' : 'published', 'published_at' => $row->published_at ?? now(), 'reason' => null, 'lease_token' => null, 'lease_until' => null,
                     'next_attempt_at' => now()->addSeconds(config('integration_v2.ack_seconds')), 'updated_at' => now()]);

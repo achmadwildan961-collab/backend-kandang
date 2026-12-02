@@ -6,6 +6,7 @@ use App\Models\Device;
 use App\Services\Firmware\StagingIdentity;
 use App\Services\Integration\FakeMqttTransport;
 use App\Services\Integration\IntegrationPolicy;
+use App\Services\Integration\Live\Identity;
 use App\Services\Integration\MqttTransport;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ final class Boundary
         return self::simulation() && app(MqttTransport::class) instanceof FakeMqttTransport;
     }
 
-    public static function authenticate(Device $device, ?StagingIdentity $identity): void
+    public static function authenticate(Device $device, StagingIdentity|Identity|null $identity): void
     {
         self::require(IntegrationPolicy::target($device), 'Unsupported device.');
         if ($identity) {

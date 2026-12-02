@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\User;
 use App\Services\Firmware\V2\Contract;
 use App\Services\Integration\CanonicalPayload;
+use App\Services\Integration\Live\Channel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -55,10 +56,10 @@ class Configuration
         Boundary::require($wire['coop_id'] === $device->coop_id && $wire['device_identifier'] === $device->device_identifier,
             'Outbox device mismatch.');
         $id = DB::table('v2_deliveries')->insertGetId(['coop_id' => $device->coop_id, 'device_id' => $device->id,
-            'requested_by' => $actor, 'kind' => $kind, 'message_id' => $wire['message_id'] ?? $wire['request_id'] ?? (string) Str::uuid(),
+            'transport_channel' => Channel::name(), 'requested_by' => $actor, 'kind' => $kind, 'message_id' => $wire['message_id'] ?? $wire['request_id'] ?? (string) Str::uuid(),
             'config_version' => $wire['config_version'] ?? null, 'boot_id' => $wire['boot_id'] ?? null,
             'payload' => CanonicalPayload::encode($wire), 'payload_hash' => hash('sha256', CanonicalPayload::encode($wire)),
-            'status' => Boundary::canPublish() ? 'pending' : 'blocked', 'reason' => Boundary::canPublish() ? null : 'live_transport_unverified',
+            'status' => Channel::enabled() ? 'pending' : 'blocked', 'reason' => Channel::enabled() ? null : 'live_transport_unverified',
             'expires_at' => Boundary::time($wire['expires_at']), 'next_attempt_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         if (Boundary::canPublish()) {
             DrainV2Integrations::dispatch()->afterCommit();

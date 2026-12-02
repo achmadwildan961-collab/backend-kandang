@@ -7,6 +7,7 @@ use App\Models\Device;
 use App\Models\User;
 use App\Services\Bh1750Telemetry;
 use App\Services\Firmware\V2\Contract;
+use App\Services\Integration\Live\Channel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -14,7 +15,7 @@ class Lighting
 {
     public function manual(Device $device, User $actor, string $requestId, int $version, bool $desired, int $ttl): object
     {
-        abort_unless(Boundary::canPublish(), 409, 'V2 commands blocked pending transport and hardware acceptance.');
+        abort_unless(Channel::enabled(), 409, 'V2 commands blocked pending transport and hardware acceptance.');
         Boundary::require($actor->fresh()->isAdmin() && $actor->fresh()->canAccessCoop($device->coop), 'Active Admin required.');
 
         return $this->stage($device, $requestId, $version, $desired, $ttl, 'manual', $actor);
@@ -22,7 +23,7 @@ class Lighting
 
     public function automatic(Device $device): ?object
     {
-        if (! Boundary::canPublish()) {
+        if (! Channel::enabled()) {
             return null;
         }
         $config = app(Configuration::class)->current($device);

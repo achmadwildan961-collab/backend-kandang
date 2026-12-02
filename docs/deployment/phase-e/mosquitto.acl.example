@@ -1,0 +1,35 @@
+# Dedicated loopback staging broker; replace account names through reviewed provisioning.
+# V1 telemetry/status retained unchanged; signed V2 transport only.
+user poultry-backend
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/telemetry
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/status
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/session/hello
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/ack
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/actuator/status
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/actuator/ack
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/session/ready
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/config/threshold
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/actuator/set
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_B/telemetry
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_B/status
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_B/integration/v2/signed/session/hello
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_B/integration/v2/signed/session/ready
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_B/integration/v2/signed/display
+
+user ESP32_DEVICE_A
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/telemetry
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/status
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/session/hello
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/ack
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/actuator/status
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/actuator/ack
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/session/ready
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/config/threshold
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/signed/actuator/set
+
+user ESP32_DEVICE_B
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_B/telemetry
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_B/status
+topic write smart-kandang/coops/1/devices/ESP32_DEVICE_B/integration/v2/signed/session/hello
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_B/integration/v2/signed/session/ready
+topic read smart-kandang/coops/1/devices/ESP32_DEVICE_B/integration/v2/signed/display

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "hello",
+    "test_only_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "logical_topic": "smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/session/hello",
+    "direction": "up",
+    "raw_json": "{\"boot_id\":\"00000000-0000-4000-8000-000000000011\",\"contract\":\"phase8_4_demo_v2_1\",\"coop_id\":1,\"device_identifier\":\"ESP32_DEVICE_A\",\"expires_at\":\"2026-12-01T10:00:30Z\",\"kind\":\"session_hello\",\"message_id\":\"00000000-0000-4000-8000-000000000010\",\"schema_version\":2,\"sent_at\":\"2026-12-01T10:00:00Z\",\"sequence\":1}",
+    "frame": "268912d39378a388c97c7ff4244f6df4b9133c854256217d0c973489dcd78dcf\n{\"boot_id\":\"00000000-0000-4000-8000-000000000011\",\"contract\":\"phase8_4_demo_v2_1\",\"coop_id\":1,\"device_identifier\":\"ESP32_DEVICE_A\",\"expires_at\":\"2026-12-01T10:00:30Z\",\"kind\":\"session_hello\",\"message_id\":\"00000000-0000-4000-8000-000000000010\",\"schema_version\":2,\"sent_at\":\"2026-12-01T10:00:00Z\",\"sequence\":1}"
+  },
+  {
+    "name": "ready",
+    "test_only_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "logical_topic": "smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/session/ready",
+    "direction": "down",
+    "raw_json": "{\"boot_id\":\"00000000-0000-4000-8000-000000000011\",\"contract\":\"phase8_4_demo_v2_1\",\"coop_id\":1,\"device_identifier\":\"ESP32_DEVICE_A\",\"expires_at\":\"2026-12-01T10:02:00Z\",\"hello_message_id\":\"00000000-0000-4000-8000-000000000010\",\"kind\":\"session_ready\",\"message_id\":\"00000000-0000-4000-8000-000000000011\",\"schema_version\":2,\"sent_at\":\"2026-12-01T10:00:00Z\",\"sequence\":1}",
+    "frame": "321dd30a2615a29d562fbab3d4537bd8b84b5c9caf2830fe0e2ba8f69a20feeb\n{\"boot_id\":\"00000000-0000-4000-8000-000000000011\",\"contract\":\"phase8_4_demo_v2_1\",\"coop_id\":1,\"device_identifier\":\"ESP32_DEVICE_A\",\"expires_at\":\"2026-12-01T10:02:00Z\",\"hello_message_id\":\"00000000-0000-4000-8000-000000000010\",\"kind\":\"session_ready\",\"message_id\":\"00000000-0000-4000-8000-000000000011\",\"schema_version\":2,\"sent_at\":\"2026-12-01T10:00:00Z\",\"sequence\":1}"
+  },
+  {
+    "name": "config",
+    "test_only_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "logical_topic": "smart-kandang/coops/1/devices/ESP32_DEVICE_A/integration/v2/config/threshold",
+    "direction": "down",
+    "raw_json": "{\"config_version\":1,\"contract\":\"phase8_4_demo_v2\",\"coop_id\":1,\"device_identifier\":\"ESP32_DEVICE_A\",\"expires_at\":\"2026-12-01T09:00:00Z\",\"generated_at\":\"2026-12-01T08:00:00Z\",\"kind\":\"configuration\",\"message_id\":\"00000000-0000-4000-8000-000000000001\",\"payload_hash\":\"0982c35a30fd8f4cd311d24c4dd1e986182a8196cec3bfe87a8b112d7c93945a\",\"schema_version\":2,\"settings\":{\"cooling_off\":28,\"cooling_on\":28.5,\"critical_gas_simulated\":15,\"exhaust_off_simulated\":8,\"freshness_seconds\":30,\"gas_source\":\"simulated_nh3_ppm\",\"gas_unit\":\"ppm\",\"heater_off\":28,\"heater_on\":27.5,\"light_unit\":\"lux\",\"lighting_mode\":\"auto\",\"max_gas_simulated\":10,\"max_lux\":150,\"min_lux\":50,\"physical_outputs_enabled\":false,\"profile\":\"broiler_100g_demo_no_animals\",\"temperature_unit\":\"celsius\"}}",
+    "frame": "1c6476209d41f59d197f9e448b67f18feb3fae69904f70f8bfcde3751d6d2f54\n{\"config_version\":1,\"contract\":\"phase8_4_demo_v2\",\"coop_id\":1,\"device_identifier\":\"ESP32_DEVICE_A\",\"expires_at\":\"2026-12-01T09:00:00Z\",\"generated_at\":\"2026-12-01T08:00:00Z\",\"kind\":\"configuration\",\"message_id\":\"00000000-0000-4000-8000-000000000001\",\"payload_hash\":\"0982c35a30fd8f4cd311d24c4dd1e986182a8196cec3bfe87a8b112d7c93945a\",\"schema_version\":2,\"settings\":{\"cooling_off\":28,\"cooling_on\":28.5,\"critical_gas_simulated\":15,\"exhaust_off_simulated\":8,\"freshness_seconds\":30,\"gas_source\":\"simulated_nh3_ppm\",\"gas_unit\":\"ppm\",\"heater_off\":28,\"heater_on\":27.5,\"light_unit\":\"lux\",\"lighting_mode\":\"auto\",\"max_gas_simulated\":10,\"max_lux\":150,\"min_lux\":50,\"physical_outputs_enabled\":false,\"profile\":\"broiler_100g_demo_no_animals\",\"temperature_unit\":\"celsius\"}}"
+  }
+]

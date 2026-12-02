@@ -1,0 +1,12 @@
+# EXAMPLE ONLY. Do not copy over an existing V1 broker configuration.
+# Dedicated isolated loopback broker; no listener on VM/LAN/public interfaces.
+listener 18885 127.0.0.1
+allow_anonymous false
+password_file /run/poultriq-staging/passwords
+acl_file /run/poultriq-staging/mosquitto.acl
+persistence true
+persistence_location /var/lib/poultriq-staging/
+persistent_client_expiration 1d
+max_packet_size 8192
+# Use a dedicated test service/data directory; passwords are provisioned separately.
+# Per-topic retained rejection and signatures are enforced by application receivers.

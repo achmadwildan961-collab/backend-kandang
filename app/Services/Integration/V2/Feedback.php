@@ -7,13 +7,14 @@ use App\Models\Device;
 use App\Services\Firmware\StagingIdentity;
 use App\Services\Firmware\V2\Contract;
 use App\Services\Integration\CanonicalPayload;
+use App\Services\Integration\Live\Identity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /** Internal authenticated boundary. No anonymous MQTT wildcard or HTTP ingest route. */
 class Feedback
 {
-    public function openSession(Device $authenticatedDevice, string $boot, ?StagingIdentity $identity = null): void
+    public function openSession(Device $authenticatedDevice, string $boot, StagingIdentity|Identity|null $identity = null): void
     {
         Boundary::authenticate($authenticatedDevice, $identity);
         Validator::make(['boot' => $boot], ['boot' => 'required|uuid'])->validate();
@@ -46,7 +47,7 @@ class Feedback
         }, 3);
     }
 
-    public function ingest(Device $authenticatedDevice, string $topic, array $wire, bool $retained = false, ?StagingIdentity $identity = null): string
+    public function ingest(Device $authenticatedDevice, string $topic, array $wire, bool $retained = false, StagingIdentity|Identity|null $identity = null): string
     {
         Boundary::authenticate($authenticatedDevice, $identity);
         Boundary::require(! $retained && in_array($wire['kind'] ?? null, ['ack', 'report'], true), 'Feedback kind/retained rejected.');

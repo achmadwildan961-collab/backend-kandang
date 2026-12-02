@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Coop;
+use App\Services\Integration\Live\Preflight;
 use App\Services\Integration\V2\Boundary;
 use App\Services\Integration\V2\Configuration;
 use App\Services\Integration\V2\Lighting;
@@ -21,7 +22,8 @@ class IntegrationV2Controller extends Controller
 
         return response()->json(['data' => ['schema_version' => 2, 'configurations' => $coop->devices()->where('type', 'esp32')->get()
             ->map(fn ($device) => ['device_identifier' => $device->device_identifier, 'configuration' => app(Configuration::class)->current($device)]),
-            'live_delivery_enabled' => false, 'physical_commands_enabled' => false, 'demo_only' => true]]);
+            'live_delivery_enabled' => false, 'signed_staging_delivery_enabled' => Preflight::enabled(),
+            'physical_commands_enabled' => false, 'demo_only' => true]]);
     }
 
     public function update(Request $request, Coop $coop)
@@ -58,7 +60,8 @@ class IntegrationV2Controller extends Controller
         Gate::authorize('view', $coop);
 
         return response()->json(['data' => ['devices' => $coop->devices()->where('type', 'esp32')->get()->map(fn ($d) => $monitor->device($d)),
-            'thermal_authority' => 'esp32_edge', 'physical_commands_enabled' => false, 'live_delivery_enabled' => false]]);
+            'thermal_authority' => 'esp32_edge', 'physical_commands_enabled' => false, 'live_delivery_enabled' => false,
+            'signed_staging_delivery_enabled' => Preflight::enabled()]]);
     }
 
     public function deliveries(Coop $coop)
