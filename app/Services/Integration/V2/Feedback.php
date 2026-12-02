@@ -64,6 +64,11 @@ class Feedback
             $session = DB::table('v2_sessions')->where('device_id', $device->id)->where('coop_id', $device->coop_id)
                 ->where('boot_id', $wire['boot_id'])->where('current', true)->lockForUpdate()->first();
             Boundary::require($session !== null, 'Unknown/retired session.');
+            Boundary::require($session->protocol !== 'v2.1' || ($session->enrolled_until && Boundary::time($session->enrolled_until)->isFuture()), 'V2.1 enrollment expired.');
+            if ($session->protocol === 'v2.1') {
+                $helloAt = DB::table('v21_session_replies')->where('device_id', $device->id)->max('hello_sent_at');
+                Boundary::require($helloAt && $sent->gte(Boundary::time($helloAt)), 'Feedback predates enrollment hello.');
+            }
             $hash = hash('sha256', CanonicalPayload::encode($wire));
             $receipt = DB::table('v2_receipts')->where('device_id', $device->id)->where('message_id', $wire['message_id'])->first();
             if ($receipt) {

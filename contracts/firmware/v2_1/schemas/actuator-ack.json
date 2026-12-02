@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Poultriq V2.1 actuator-ack",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "coop_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "device_identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,100}$"
+    },
+    "message_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "boot_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "sent_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "contract": {
+      "const": "phase8_4_demo_v2_1"
+    },
+    "expires_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "kind": {
+      "const": "command_ack"
+    },
+    "config_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "actuator": {
+      "const": "light"
+    },
+    "status": {
+      "enum": [
+        "accepted",
+        "applied",
+        "rejected"
+      ]
+    },
+    "reason": {
+      "enum": [
+        null,
+        "physical_outputs_disabled",
+        "invalid",
+        "expired",
+        "unauthorized",
+        "mode_mismatch",
+        "version_mismatch",
+        "replay"
+      ]
+    },
+    "gpio_state": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "coop_id",
+    "device_identifier",
+    "message_id",
+    "boot_id",
+    "sequence",
+    "sent_at",
+    "contract",
+    "expires_at",
+    "kind",
+    "config_version",
+    "request_id",
+    "actuator",
+    "status",
+    "reason",
+    "gpio_state"
+  ],
+  "additionalProperties": false
+}

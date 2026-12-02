@@ -68,6 +68,9 @@ class Dispatcher
                 return $this->finish($id, 'failed', $row->published_at ? 'ack_timeout' : 'transport_failed');
             }
             $session = DB::table('v2_sessions')->where('device_id', $device->id)->where('coop_id', $device->coop_id)->where('current', true)->first();
+            if ($session && $session->protocol === 'v2.1' && (! $session->enrolled_until || Boundary::time($session->enrolled_until)->lte(now()))) {
+                return 'session_expired';
+            }
             // Session authentication is not a heartbeat. Config may bootstrap ACK, but
             // commands need a recent, validated report/ACK as well as legacy telemetry.
             if (! IntegrationPolicy::online($device) || ($row->kind !== 'display' && ! $session)) {

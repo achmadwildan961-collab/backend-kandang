@@ -1,5 +1,20 @@
 # Firmware changelog
 
+## Phase 8.4 V2.1 ChangeSet 1, 2 December 2026
+
+See [implementation and limits](../../docs/firmware/POULTRIQ_V2_1_CHANGESET1.md) and root V2.1 checkpoint for actual test evidence.
+
+| Change | Before | After | Classification |
+| --- | --- | --- | --- |
+| PCB mapping | heater25/light26/cooling27/exhaust32 | heater25/light32/cooling26/exhaust27; JSON names unchanged; physical verification pending | FIRMWARE_SYNC_REQUIRED |
+| Outdoor I2C | SDA4/SCL5 | Configurable SDA5(D1)/SCL4(D2); reported AHT20 0x38, BH1750 0x23, LCD 0x27; wiring unverified | FIRMWARE_SYNC_REQUIRED |
+| Enrollment | No V2 wire handshake | Opt-in hello/ready challenge, scoped boot/sequence/TTL; separate V2.1 schemas/fixtures/lock | FIRMWARE_SYNC_REQUIRED |
+| Light ACK | Config ACK only | Separate actuator/ack; disabled driver reports rejected/physical_outputs_disabled with null GPIO | FIRMWARE_SYNC_REQUIRED |
+| Existing contracts | V1 telemetry and strict V2 | Wire/schema/fixtures/locks unchanged | NO_FIRMWARE_CHANGE |
+| Live/hardware | Publisher and physical outputs locked | Gates unchanged; no GPIO activation, upload or live broker integration | FIRMWARE_DECISION_REQUIRED |
+
+The entries below preserve historical implementation decisions and are superseded by this PCB revision where noted.
+
 ## Phase8.3B, 26 November2026
 
 | Change | Before | After / exact Arduino action | Classification |

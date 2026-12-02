@@ -4,7 +4,8 @@
 namespace poultry {
 namespace v2 {
 constexpr const char *ContractName = "phase8_4_demo_v2";
-constexpr uint8_t HeaterPin = 25, LightPin = 26, CoolingPin = 27, ExhaustPin = 32;
+// PCB report V2.1; physical wiring/polarity remain unverified and driver stays disabled.
+constexpr uint8_t HeaterPin = 25, LightPin = 32, CoolingPin = 26, ExhaustPin = 27;
 constexpr const char *Names[] = {"heater", "light", "cooling_fan", "exhaust_fan"};
 inline int64_t seconds(const char *value) {
   int64_t us = value && strlen(value) == 20 ? parseUtc(value) : -1;

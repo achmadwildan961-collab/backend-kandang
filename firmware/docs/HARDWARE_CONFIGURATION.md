@@ -8,11 +8,17 @@ Pin map sensor harus unik. Software menolak flash pins6..11, input-only pins unt
 
 MQ135 `FW_MQ135_PIN=34` historical ADC1, resolution12-bit, attenuation11dB; raw counts0..4095, tanpa ppm/filter/calibrated threshold. `FW_MQ135_ENABLED=0` dan warmup0 menandai belum configured. Tim wajib menentukan tegangan input aman, wiring, interval warmup>0 dan kalibrasi/filter sebelum enable. Analog input tanpa sensor dapat menghasilkan angka plausible: firmware **tidak dapat membuktikan MQ135 terpasang dari ADC saja**; presence/fault detection electrical merupakan blocker hardware. Tidak menciptakan angka warmup atau gas safety default.
 
-GPIO25 heater,26 cooling fan,27 exhaust fan,32 lighting hanya sejarah prototype. Tidak dikonfigurasi/digerakkan oleh sketch. Backend sekarang menggunakan dua fan dengan common temperature OR verified gas demand, bukan cooling/exhaust threshold independen prototype. Interlock heater+fan tetap belum diputuskan.
+V2.1 mengikuti PCB terlapor: GPIO25 heater,26 cooling_fan,27 exhaust_fan,32 light.
+Nama JSON tetap. Driver `DisabledRelays` tidak menulis GPIO; polaritas/wiring/boot safety belum
+diterima. Heater/cooling memiliki interlock logika; heater/exhaust dan beban fisik perlu acceptance.
 
 ## Outdoor NodeMCU ESP8266
 
-SDA GPIO4=D2, SCL GPIO5=D1. Wire100kHz, clock-stretch limit1500us. `FW_SENSOR_PINS_CONFIRMED` wajib sebelum akses bus. Verifikasi supply/pull-up/level shifting dan shared-bus secara fisik.
+V2.1 memakai laporan tim: SDA GPIO5=D1, SCL GPIO4=D2. Keduanya dapat dioverride dengan
+`FW_I2C_SDA/FW_I2C_SCL`; jangan menukar kabel hanya berdasarkan default ini. Wiring belum
+diverifikasi fisik. AHT20=0x38, BH1750=0x23, LCD=0x27; alamat tetap configurable.
+Wire100kHz, clock-stretch limit1500us. `FW_SENSOR_PINS_CONFIRMED` wajib sebelum akses bus.
+Verifikasi supply/pull-up/level shifting dan shared-bus secara fisik.
 
 Driver supplied `Aht20<Bus>` khusus **AHT20** address0x38: reset0xBA, init0xBE/08/00, trigger0xAC/33/00, busy/calibration bits, 20-bit RH/temp decode, CRC8 polynomial0x31 init0xFF. Tidak mengasumsikan AHT10 interchangeable. Powerup/recovery delay5s, state waits20ms, conversion first poll80ms/deadline200ms, fault returns NaN lalu re-init. CRC failure tidak menghasilkan measurement. Installed Adafruit_AHTX0 mendukung AHT20 tetapi begin/getEvent mempunyai busy loops tanpa deadline; karena itu sketch memakai driver bounded ini. Pengujian register sequence/decode/CRC memakai mock bus, physical module acceptance belum dilakukan. Lihat sumber driver pembanding resmi [Adafruit AHTX0](https://github.com/adafruit/Adafruit_AHTX0).
 

@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "contract": "phase8_4_demo_v2_1",
+  "kind": "session_hello",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_A",
+  "message_id": "00000000-0000-4000-8000-000000000010",
+  "boot_id": "00000000-0000-4000-8000-000000000011",
+  "sequence": 1,
+  "sent_at": "2026-12-01T10:00:00Z",
+  "expires_at": "2026-12-01T10:00:30Z"
+}

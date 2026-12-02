@@ -9,6 +9,12 @@
 #ifndef FW_V2_INTEGRATION
 #define FW_V2_INTEGRATION 0
 #endif
+#ifndef FW_V21_INTEGRATION
+#define FW_V21_INTEGRATION 0
+#endif
+#if FW_V21_INTEGRATION && (!FW_V2_INTEGRATION || !FW_DEVELOPMENT)
+#error "V2.1 requires V2 and isolated development; physical/live gates remain unchanged."
+#endif
 #ifndef FW_V2_AUTHORIZED_SESSION
 #define FW_V2_AUTHORIZED_SESSION 0
 #endif

@@ -1,0 +1,48 @@
+{
+  "package_version": "2.1.0-changeset1",
+  "baseline": "8b7938d",
+  "integration_contract": "phase8_4_demo_v2_1",
+  "integration_schema_version": 2,
+  "physical_commands_enabled": false,
+  "existing_wire_changed": false,
+  "classification": "FIRMWARE_SYNC_REQUIRED",
+  "schemas": {
+    "session-hello.json": "68a5c58bce4144986b6f69eea6e913a3b37130c668d3a641d759c8418a2ee983",
+    "session-ready.json": "13ba18c6c8696f6a7fc57ec6108d4be26f6a02d8bf4116fad4b3e005ca7e525f",
+    "actuator-ack.json": "42528458f9a8101ae0b6542bd3eb568266bd7df6bbee1e9c101b15c72271bd83"
+  },
+  "fixtures": [
+    {
+      "file": "fixtures/session-hello.json",
+      "schema": "session-hello",
+      "sha256": "2b70e7640590a450ea630dbbfd07547fa6776e3b3b335b81563031dfdf62efd8"
+    },
+    {
+      "file": "fixtures/session-ready.json",
+      "schema": "session-ready",
+      "sha256": "dcdb97ce3cf6ba7a9ba05856fcb195245099e4cef0b415387017334ed47ffdcc"
+    },
+    {
+      "file": "fixtures/actuator-ack.json",
+      "schema": "actuator-ack",
+      "sha256": "a8adfe3a7a272e815674710b3b37460c6d5c1e1fa07f04d3b17193da9d549082"
+    }
+  ],
+  "topics": {
+    "session-hello": {
+      "suffix": "/integration/v2/session/hello",
+      "qos": 1,
+      "retained": false
+    },
+    "session-ready": {
+      "suffix": "/integration/v2/session/ready",
+      "qos": 1,
+      "retained": false
+    },
+    "actuator-ack": {
+      "suffix": "/integration/v2/actuator/ack",
+      "qos": 1,
+      "retained": false
+    }
+  }
+}

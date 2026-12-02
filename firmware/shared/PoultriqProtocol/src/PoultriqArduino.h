@@ -7,6 +7,7 @@
 #include "PoultriqMqttMetadata.h"
 #include "PoultriqSensors.h"
 #include "PoultriqV2.h"
+#include "PoultriqV21.h"
 #if defined(ESP32)
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -168,11 +169,67 @@ class Runtime {
   unsigned v2AckStage_ = 0;
   uint32_t v2ReportAt_ = 0;
   bool wasV2Online_ = false;
+#if FW_V21_INTEGRATION
+  v21::Session enrollment_;
+  Pending v21Pending_;
+  int64_t v21Expires_ = 0;
+  uint32_t helloAt_ = 0;
+  bool helloStarted_ = false;
+  void tickV21(uint32_t now) {
+    if (!FW_V2_AUTHORIZED_SESSION || !connected() || !clockValid())
+      return;
+    v21Pending_.expire(now);
+    if (v21Pending_.occupied) {
+      if (nowSeconds() >= v21Expires_) {
+        v21Pending_.occupied = false;
+        return;
+      }
+      if (v21Pending_.due(now))
+        v21Pending_.result(millis(), publish(v21Pending_.route, v21Pending_.payload));
+      return;
+    }
+    if (!enrollment_.renew(nowSeconds()) || (helloStarted_ && !elapsed(now, helloAt_, 30000)) ||
+        feedbackSequence_ >= INT32_MAX)
+      return;
+    char id[37];
+    newUuid(id);
+    uint32_t sequence = ++feedbackSequence_;
+    if (!v21::hello(FW_COOP_ID, FW_DEVICE_IDENTIFIER, ids_.boot(), id, sequence, nowSeconds(),
+                    v21Pending_.payload, sizeof(v21Pending_.payload)) ||
+        !v21::topic(v21Pending_.route, sizeof(v21Pending_.route), FW_COOP_ID, FW_DEVICE_IDENTIFIER,
+                    "session/hello"))
+      return;
+    enrollment_.request(id, sequence, nowSeconds());
+    v21Expires_ = nowSeconds() + 30;
+    helloAt_ = now;
+    helloStarted_ = true;
+    v21Pending_.created = now;
+    v21Pending_.attempts = 0;
+    v21Pending_.occupied = true;
+  }
+#endif
+  bool authorizedV2() const {
+    return FW_V2_AUTHORIZED_SESSION
+#if FW_V21_INTEGRATION
+           && enrollment_.valid(nowSeconds())
+#endif
+        ;
+  }
   void processV2() {
     char expected[TopicBytes];
     if (!clockValid())
       return;
     const int64_t now = nowSeconds();
+#if FW_V21_INTEGRATION
+    if (v21::topic(expected, sizeof(expected), FW_COOP_ID, FW_DEVICE_IDENTIFIER, "session/ready") &&
+        same(expected, inboundTopic_)) {
+      enrollment_.ready(inbound_, inboundLength_, FW_COOP_ID, FW_DEVICE_IDENTIFIER, ids_.boot(),
+                        now, inboundRetained_, FW_V2_AUTHORIZED_SESSION);
+      return;
+    }
+    if (!authorizedV2())
+      return;
+#endif
     if (board_ == Board::Indoor &&
         v2::topic(expected, sizeof(expected), FW_COOP_ID, FW_DEVICE_IDENTIFIER,
                   "config/threshold") &&
@@ -201,10 +258,25 @@ class Runtime {
       v2::LightCommand command;
       if (!v2Store_.healthy() ||
           !v2::parseLight(inbound_, inboundLength_, FW_COOP_ID, FW_DEVICE_IDENTIFIER, ids_.boot(),
-                          v2Store_.current, now, inboundRetained_, FW_V2_AUTHORIZED_SESSION,
-                          command) ||
+                          v2Store_.current, now, inboundRetained_, authorizedV2(), command) ||
           !v2Light_.accept(command))
         Serial.println("V2 light command rejected");
+#if FW_V21_INTEGRATION
+      else if (!v21Pending_.occupied && feedbackSequence_ < INT32_MAX) {
+        char id[37];
+        newUuid(id);
+        if (v21::disabledAck(command, FW_COOP_ID, FW_DEVICE_IDENTIFIER, ids_.boot(), id,
+                             ++feedbackSequence_, now, v21Pending_.payload,
+                             sizeof(v21Pending_.payload)) &&
+            v21::topic(v21Pending_.route, sizeof(v21Pending_.route), FW_COOP_ID,
+                       FW_DEVICE_IDENTIFIER, "actuator/ack")) {
+          v21Expires_ = command.expires;
+          v21Pending_.created = millis();
+          v21Pending_.attempts = 0;
+          v21Pending_.occupied = true;
+        }
+      }
+#endif
     } else if (board_ == Board::Outdoor &&
                v2::topic(expected, sizeof(expected), FW_COOP_ID, FW_DEVICE_IDENTIFIER, "display") &&
                same(expected, inboundTopic_)) {
@@ -218,6 +290,14 @@ class Runtime {
     }
   }
   void feedbackV2(uint32_t now) {
+#if FW_V21_INTEGRATION
+    if (!authorizedV2()) {
+      v2Pending_.occupied = false;
+      v2AckStage_ = 0;
+      v2Light_.invalidate();
+      return;
+    }
+#endif
     if (board_ != Board::Indoor)
       return;
     v2Pending_.expire(now);
@@ -258,7 +338,7 @@ class Runtime {
     if (!ok || !v2::topic(v2Pending_.route, sizeof(v2Pending_.route), FW_COOP_ID,
                           FW_DEVICE_IDENTIFIER, suffix))
       return;
-    if (!FW_V2_AUTHORIZED_SESSION) {
+    if (!authorizedV2()) {
       Serial.println(
           "V2 feedback validated locally; publication blocked pending authenticated session");
       return;
@@ -346,6 +426,11 @@ class Runtime {
     char t[TopicBytes];
     bool ok = true;
 #if FW_V2_INTEGRATION
+#if FW_V21_INTEGRATION
+    if (!v21::topic(t, sizeof(t), FW_COOP_ID, FW_DEVICE_IDENTIFIER, "session/ready") ||
+        !mqtt_.subscribe(t, 1))
+      ok = false;
+#endif
     if (board_ == Board::Indoor) {
       for (auto suffix : {"config/threshold", "actuator/set"})
         if (!v2::topic(t, sizeof(t), FW_COOP_ID, FW_DEVICE_IDENTIFIER, suffix) ||
@@ -446,6 +531,11 @@ public:
     if (wasV2Online_ && !v2Online) {
       v2Light_.invalidate();
       v2Pending_.occupied = false;
+#if FW_V21_INTEGRATION
+      enrollment_.disconnect();
+      v21Pending_.occupied = false;
+      helloStarted_ = false;
+#endif
     }
     wasV2Online_ = v2Online;
 #endif
@@ -497,7 +587,20 @@ public:
     }
     processInbound();
 #if FW_V2_INTEGRATION
+#if FW_V21_INTEGRATION
+    if (v2Pending_.occupied)
+      feedbackV2(millis());
+    else {
+      // Drain already-sequenced V2.1 ACKs even between config ACK stages.
+      // Only a NEW hello waits for the configuration ACK pair to finish.
+      if (v21Pending_.occupied || !v2AckStage_)
+        tickV21(millis());
+      if (!v21Pending_.occupied)
+        feedbackV2(millis());
+    }
+#else
     feedbackV2(millis());
+#endif
 #endif
     now = millis();
     pending_.expire(now);
@@ -544,6 +647,10 @@ public:
     return v2Store_.healthy();
   }
   Truth lightDemandV2() {
+#if FW_V21_INTEGRATION
+    if (!authorizedV2())
+      v2Light_.invalidate();
+#endif
     return v2Light_.demand(v2Store_.current, ids_.boot(), nowSeconds(),
                            connected() && v2Store_.healthy());
   }

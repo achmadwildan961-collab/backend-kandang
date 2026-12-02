@@ -39,15 +39,19 @@ Before LCD/ACK: fixture V1 `display.json`/`ack.json`; after: fixture V2 bernama 
 
 ## Identitas, peran dan GPIO target
 
+Revisi PCB V2.1 (2 Desember 2026): mapping di bawah mengikuti laporan PCB terbaru.
+Schema/fixture/lock V2 tetap utuh. Extension session/ACK ada di
+`contracts/firmware/v2_1` dan [catatan implementasi V2.1](POULTRIQ_V2_1_CHANGESET1.md).
+
 Identitas historis tetap coop 1, `ESP32_DEVICE_A` indoor ESP32, `ESP32_DEVICE_B` outdoor
 NodeMCU ESP8266. Contoh identitas bukan provisioning otomatis; jangan mengganti registry.
 
 | V2 | Kompatibilitas V1 | GPIO target SPEC | Status |
 | --- | --- | --- | --- |
 | heater | heating_lamp | 25 | Nama semantik dapat diadaptasi; wiring/polaritas belum verified |
-| light | lighting_lamp | 26 | Penerangan, bukan pemanas; wiring berbeda dari sejarah |
-| cooling_fan | ventilation_fan_1 **atau** ventilation_fan_2 | 27 | Harus mapping peran yang diverifikasi manusia |
-| exhaust_fan | Kipas legacy lainnya | 32 | Tidak boleh mengasumsikan nomor kipas menentukan peran |
+| light | lighting_lamp | 32 | Penerangan; PCB terlapor, polaritas belum diverifikasi |
+| cooling_fan | ventilation_fan_1 **atau** ventilation_fan_2 | 26 | Harus mapping peran yang diverifikasi manusia |
+| exhaust_fan | Kipas legacy lainnya | 27 | Tidak boleh mengasumsikan nomor kipas menentukan peran |
 
 `LegacyAdapter::states()` menghasilkan kedua fan `null` tanpa mapping eksplisit yang bijektif.
 Adapter mempertahankan payload legacy, hanya bool/null, dan tidak menyatakan physical_verified.
@@ -56,7 +60,7 @@ Adapter mempertahankan payload legacy, hanya bool/null, dan tidak menyatakan phy
 tidak menentukan empat ambang histeresis; gas ADC tidak menentukan simulated ppm. Nilai demo
 hanya berasal dari fixture/config V2 yang dipilih eksplisit, tidak pernah dibackfill ke DB.
 
-DHT22 target GPIO16/17/18/21/23; MQ135 GPIO34 ADC1. Outdoor SDA D2/GPIO4, SCL D1/GPIO5,
+DHT22 target GPIO16/17/18/21/23; MQ135 GPIO34 ADC1. Outdoor terlapor SDA D1/GPIO5, SCL D2/GPIO4,
 AHT20 0x38, BH1750 target 0x23 (varian ADDR 0x5C perlu verifikasi). LCD 16x2/alamat aktual
 dan semua sambungan perlu acceptance; tidak ada perubahan firmware/GPIO pada fase ini.
 

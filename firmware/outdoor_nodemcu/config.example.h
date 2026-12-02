@@ -1,10 +1,11 @@
 #pragma once
-// GPIO4=D2 SDA, GPIO5=D1 SCL, historical LCD0x27/16x2; confirm electrically.
+// Team PCB report: SDA D1/GPIO5, SCL D2/GPIO4. NOT physically verified.
+// Both pins are overridable; do not swap existing wires without a bench scan.
 #ifndef FW_I2C_SDA
-#define FW_I2C_SDA 4
+#define FW_I2C_SDA 5
 #endif
 #ifndef FW_I2C_SCL
-#define FW_I2C_SCL 5
+#define FW_I2C_SCL 4
 #endif
 #ifndef FW_AHT20_ADDRESS
 #define FW_AHT20_ADDRESS 0x38

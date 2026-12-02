@@ -1,6 +1,8 @@
 # POULTRIQ PHASE 8.4 — CONTRACT & IMPLEMENTATION SPEC
 
 Status: Proposed v2 / implementation target. NOT a claim of deployed hardware functionality.
+Revision 2026-12-02: PCB/I2C mapping below follows V2.1; see
+[ChangeSet 1](firmware/POULTRIQ_V2_1_CHANGESET1.md). V1/V2 wire schemas remain unchanged.
 Date: 2026-12-01. Owner: Poultriq IoT team.
 
 ## Goal & non-negotiables
@@ -22,11 +24,11 @@ Date: 2026-12-01. Owner: Poultriq IoT team.
 ESP32 Indoor:
 - 5x DHT22: GPIO 16,17,18,21,23; 5 temperatures and 5 RH readings; reject NaN independently; for automatic heater/cooling require 5 fresh valid readings from coherent batch, otherwise state UNKNOWN and do not emit new unsafe ON demand.
 - MQ135: GPIO34 (ESP32 ADC1), raw adc counts 0..4095; provide filtering (bounded moving average), elapsed warm-up, ADC voltage protection and presence validation. **DO NOT infer NH3 ppm from raw ADC**. Separate injected `simulated_nh3_ppm` in DEMO only; no uncalibrated gas threshold controlling physical relay.
-- Relay mapping per NEW SPEC: GPIO25 heater; GPIO26 light; GPIO27 cooling_fan; GPIO32 exhaust_fan. This DIFFERS from historic wiring for GPIO26/27/32! Physical mapping MUST be verified with team before enabling.
+- Relay mapping per V2.1 PCB report: GPIO25 heater; GPIO26 cooling_fan; GPIO27 exhaust_fan; GPIO32 light. Supersedes the original V2 proposal; physical mapping MUST be verified with team before enabling.
 - Relay active-low/active-high, default outputs at boot, electrical 3.3V->5V input, ground isolation, supply, and permissible load not yet confirmed. Hardware output default disabled and all outputs safe until acceptance.
 - Preferences.h NVS stores last valid configuration + version, checksum if practical, debounce flash writes; reject stale/out-of-order/expired configurations, support recovery on reboot and manual safe/offline strategy.
 NodeMCU ESP8266 Outdoor:
-- AHT20 temperature/RH @ I2C 0x38; BH1750 light lux @ 0x23; SDA=D2(GPIO4), SCL=D1(GPIO5); shared LCD I2C 16x2 bus/address verify (often 0x27, not assumed).
+- AHT20 temperature/RH @ I2C 0x38; BH1750 light lux @ 0x23; reported SDA=D1(GPIO5), SCL=D2(GPIO4), configurable; shared LCD I2C 16x2 reported address 0x27. Wiring and all addresses remain physically unverified.
 - LCD must show indoor mean and outdoor temperature simultaneously, e.g. `IN:28.0 OUT:27.5` (fits 16 chars). Missing/stale server data displays `--`, not last-known values as current. Indoor mean comes from backend/MQTT after verified aggregation.
 
 ## Demo control profile: broiler ~100g (no animals)

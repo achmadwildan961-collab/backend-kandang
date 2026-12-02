@@ -33,7 +33,7 @@ Histori request-ID global/persistent dan user authorization tetap tanggung jawab
 
 ## GPIO dan gate
 
-Mapping tetap heater25/light26/cooling27/exhaust32. `DisabledRelays` memuat mapping dan
+Revisi PCB V2.1: mapping heater25/light32/cooling26/exhaust27. `DisabledRelays` memuat mapping dan
 representasi polaritas, tetapi `begin/apply` tidak memanggil GPIO API. Report empat aktuator
 selalu null, feedback_kind=gpio; demand serial ditandai DEMAND only, bukan feedback GPIO.
 `FW_PHYSICAL_OUTPUTS_ENABLED=1` sengaja **gagal compile**, bukan izin menyalakan driver.

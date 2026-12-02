@@ -16,6 +16,9 @@ class Monitor
         $freshFeedback = $session?->last_feedback_at && Boundary::time($session->last_feedback_at)->lte(now())
             && Boundary::time($session->last_feedback_at)->gt(now()->subSeconds(config('integration_v2.report_seconds')));
         $online = IntegrationPolicy::online($device) && $freshFeedback;
+        if ($session?->protocol === 'v2.1' && (! $session->enrolled_until || Boundary::time($session->enrolled_until)->lte(now()))) {
+            $online = false;
+        }
         $state = ! IntegrationPolicy::online($device) ? 'offline' : (! $session?->last_feedback_at ? 'unknown' : 'stale');
         $usable = $online && $config && Boundary::time($config['expires_at'])->isFuture() && $report
             && $report->boot_id === $session->boot_id && $report->config_version === $config['config_version']
@@ -29,10 +32,16 @@ class Monitor
             && $command->boot_id === $session?->boot_id && Boundary::time($command->expires_at)->isFuture()
             && in_array($command->status, ['pending', 'published'], true);
         $actuators = [];
-        foreach (['heater' => 25, 'light' => 26, 'cooling_fan' => 27, 'exhaust_fan' => 32] as $name => $pin) {
+        $ack = $command ? DB::table('v21_command_acks')->where('device_id', $device->id)->where('coop_id', $device->coop_id)
+            ->where('request_id', $command->message_id)->where('boot_id', $session?->boot_id)->first() : null;
+        $ackCurrent = $ack && $requestCurrent && $online && Boundary::time($ack->expires_at)->isFuture()
+            && Boundary::time($ack->sent_at)->gt(now()->subSeconds(30));
+        foreach (['heater' => 25, 'light' => 32, 'cooling_fan' => 26, 'exhaust_fan' => 27] as $name => $pin) {
             $actuators[$name] = ['gpio_target' => $pin, 'authority' => $name === 'light' ? 'backend_light' : 'esp32_edge',
                 'requested' => $name === 'light' && $requestCurrent ? $requested['desired_state'] : null,
-                'acknowledged' => null, 'acknowledgement_status' => 'unsupported_by_v2_wire',
+                'acknowledged' => $name === 'light' && $ackCurrent && $ack->status === 'accepted' ? (bool) $ack->desired_state : null,
+                'acknowledgement_status' => $name === 'light' && $ackCurrent ? $ack->status : ($session?->protocol === 'v2.1' && $name === 'light' ? 'unknown' : 'unsupported_by_v2_wire'),
+                'acknowledgement_reason' => $name === 'light' && $ackCurrent ? $ack->reason : null,
                 'gpio_reported' => $reported[$name], 'status' => $reported[$name] === null ? ($usable ? 'unknown' : $state) : 'gpio_reported',
                 'physical_verified' => false];
         }
