@@ -8,6 +8,7 @@ use App\Http\Requests\HistoryRequest;
 use App\Http\Resources\SensorReadingResource;
 use App\Http\Resources\SensorSnapshotResource;
 use App\Models\Coop;
+use App\Services\Calibration\BenchControl;
 use App\Services\MonitoringContract;
 use App\Services\SensorAggregationService;
 use App\Services\SensorHistoryService;
@@ -65,7 +66,13 @@ class SensorController extends Controller
 
         $request->validate(['schema_version' => ['sometimes', 'integer', 'in:1,2']]);
 
-        return new SensorSnapshotResource(app(MonitoringContract::class)->snapshot($coop, $sensors->latest($coop), $request->integer('schema_version', 1)));
+        $snapshot = app(MonitoringContract::class)->snapshot($coop, $sensors->latest($coop), $request->integer('schema_version', 1));
+        $bench = app(BenchControl::class)->evaluate($coop);
+        if ($bench !== null) {
+            $snapshot['bench_control'] = $bench;
+        }
+
+        return new SensorSnapshotResource($snapshot);
     }
 
     public function indoor(Coop $coop, SensorAggregationService $sensors)

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Coop;
+use App\Services\Calibration\BenchControl;
 use App\Services\Integration\Live\Preflight;
 use App\Services\Integration\V2\Boundary;
 use App\Services\Integration\V2\Configuration;
@@ -61,7 +62,8 @@ class IntegrationV2Controller extends Controller
 
         return response()->json(['data' => ['devices' => $coop->devices()->where('type', 'esp32')->get()->map(fn ($d) => $monitor->device($d)),
             'thermal_authority' => 'esp32_edge', 'physical_commands_enabled' => false, 'live_delivery_enabled' => false,
-            'signed_staging_delivery_enabled' => Preflight::enabled()]]);
+            'signed_staging_delivery_enabled' => Preflight::enabled(),
+            'bench_control' => app(BenchControl::class)->evaluate($coop)]]);
     }
 
     public function deliveries(Coop $coop)

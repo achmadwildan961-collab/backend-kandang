@@ -6,6 +6,7 @@ use App\Models\Coop;
 use App\Models\Device;
 use App\Models\User;
 use App\Services\Bh1750Telemetry;
+use App\Services\Calibration\BenchConfiguration;
 use App\Services\Firmware\V2\Contract;
 use App\Services\Integration\Live\Channel;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,9 @@ class Lighting
 
     public function automatic(Device $device): ?object
     {
+        if (app(BenchConfiguration::class)->enabled($device->coop)) {
+            return null; // New policy is backend preview only; V2 cannot express its power budget.
+        }
         if (! Channel::enabled()) {
             return null;
         }

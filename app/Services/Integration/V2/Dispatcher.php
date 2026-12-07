@@ -5,6 +5,7 @@ namespace App\Services\Integration\V2;
 use App\Models\Coop;
 use App\Models\Device;
 use App\Models\User;
+use App\Services\Calibration\BenchConfiguration;
 use App\Services\Firmware\V2\Contract;
 use App\Services\Integration\CanonicalPayload;
 use App\Services\Integration\IntegrationPolicy;
@@ -54,6 +55,9 @@ class Dispatcher
             }
             if ($row->lease_until && Boundary::time($row->lease_until)->isFuture()) {
                 return 'skipped';
+            }
+            if ($row->kind === 'light-command' && app(BenchConfiguration::class)->enabled($device->coop)) {
+                return $this->finish($id, 'blocked', 'bench_policy_firmware_unsupported');
             }
             try {
                 $wire = json_decode($row->payload, true, flags: JSON_THROW_ON_ERROR);
@@ -120,6 +124,8 @@ class Dispatcher
 
     public function validateCurrent(object $row, Device $device, array $wire): void
     {
+        Boundary::require($row->kind !== 'light-command' || ! app(BenchConfiguration::class)->enabled($device->coop),
+            'Bench policy cannot publish the legacy light command.');
         app(Contract::class)->validate($row->kind, $wire);
         Boundary::require($row->coop_id === $device->coop_id && IntegrationPolicy::target($device)
             && $wire['coop_id'] === $device->coop_id && $wire['device_identifier'] === $device->device_identifier

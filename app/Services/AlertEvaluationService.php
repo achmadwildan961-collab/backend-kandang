@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Coop;
+use App\Services\Calibration\BenchConfiguration;
+use App\Services\Calibration\BenchControl;
 use Illuminate\Support\Facades\DB;
 
 class AlertEvaluationService
@@ -24,6 +26,10 @@ class AlertEvaluationService
                 'gas' => [$data['gas']['condition'], 'high_gas_level', 'High Gas Level', $data['gas']['value'], $settings->gas_threshold, 'adc'],
             ];
             foreach ($conditions as $source => [$status,$type,$title,$value,$threshold,$unit]) {
+                // Explicit ADC policy enrollment replaces only this legacy gas threshold alert.
+                if ($source === 'gas' && app(BenchConfiguration::class)->enabled($locked)) {
+                    continue;
+                }
                 // Missing/stale data is unknown, never a recovery or a five-sensor alert.
                 if ($status === 'unknown') {
                     continue;
@@ -51,6 +57,7 @@ class AlertEvaluationService
                 $state[$key] = $offline;
             }
             $settings->update(['alert_state' => $state]);
+            app(BenchControl::class)->evaluate($locked);
         }, 3);
     }
 }

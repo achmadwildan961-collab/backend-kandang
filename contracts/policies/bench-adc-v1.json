@@ -1,0 +1,46 @@
+{
+  "policy": "bench_adc_v1",
+  "schema_version": 1,
+  "scope": "experimental_miniature_coop_without_live_chickens",
+  "transport": "backend_preview_only",
+  "firmware_supported": false,
+  "physical_outputs_enabled": false,
+  "temperature": {
+    "source": "five_coherent_fresh_indoor_dht22",
+    "unit": "celsius",
+    "heater_on_lte": 27.0,
+    "heater_off_gte": 28.5,
+    "cooling_on_gte": 30.0,
+    "cooling_off_lte": 29.0
+  },
+  "light": {
+    "source": "BH1750",
+    "unit": "lux",
+    "default_on_lt": 50,
+    "default_off_gt": 150,
+    "thresholds_configurable": true,
+    "manual_authority": "existing_active_admin_scoped_unexpired_command",
+    "missing_previous_state": "unknown"
+  },
+  "gas": {
+    "source": "gas_adc",
+    "unit": "adc",
+    "range": [0, 4095],
+    "baseline_default": null,
+    "baseline_requires_operator_confirmation": true,
+    "supported_response_direction": "increasing",
+    "low_ratio_lt": 1.10,
+    "medium_ratio_gte": 1.10,
+    "medium_ratio_lt": 1.20,
+    "high_ratio_gte": 1.20,
+    "exhaust_on": "confirmed_HIGH",
+    "exhaust_off": "confirmed_LOW",
+    "exhaust_medium": "retain_previous_valid_demand",
+    "unqualified": "UNKNOWN",
+    "nh3_conversion": false
+  },
+  "confirmation": {"minimum_seconds": 30, "minimum_distinct_samples": 3, "maximum_sample_age_seconds": 30, "maximum_gap_seconds": 30},
+  "power": {"maximum_active_loads": 1, "minimum_off_seconds": 60, "priority": ["exhaust_fan", "heater_or_cooling_fan", "light"], "combined_load_accepted": false},
+  "gpio_targets": {"heater": 25, "cooling_fan": 26, "exhaust_fan": 27, "light": 32},
+  "compatibility": {"v1": "unchanged", "v2": "simulated_nh3_ppm_unchanged", "v2_1": "session_ack_hmac_unchanged", "event_envelope": "phase8_4_v2_abnormal_or_recovery_with_explicit_policy"}
+}

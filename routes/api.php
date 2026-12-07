@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BenchCalibrationController;
 use App\Http\Controllers\Api\CoopController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\EventController;
@@ -43,6 +44,8 @@ Route::prefix('v1')->group(function () {
         Route::get('coops/{coop}/sensors/chart', [SensorController::class, 'chart']);
         Route::get('coops/{coop}/sensors/export', [SensorController::class, 'export']);
         Route::get('coops/{coop}/settings', [SettingsController::class, 'show']);
+        Route::get('coops/{coop}/calibration/bench', [BenchCalibrationController::class, 'show']);
+        Route::put('coops/{coop}/calibration/bench', [BenchCalibrationController::class, 'update']);
         Route::put('coops/{coop}/settings', [SettingsController::class, 'update']);
         Route::get('coops/{coop}/lighting', [LightingController::class, 'show']);
         Route::put('coops/{coop}/lighting/settings', [LightingController::class, 'update']);
