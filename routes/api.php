@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\IntegrationController;
 use App\Http\Controllers\Api\IntegrationV2Controller;
+use App\Http\Controllers\Api\LightControlController;
 use App\Http\Controllers\Api\LightingController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ProfileController;
@@ -54,6 +55,8 @@ Route::prefix('v1')->group(function () {
         Route::get('coops/{coop}/integration/monitoring', [IntegrationController::class, 'monitoring']);
         Route::post('coops/{coop}/actuator/commands', [IntegrationController::class, 'command']);
         Route::get('coops/{coop}/integration/v2/configuration', [IntegrationV2Controller::class, 'configuration'])->middleware(LoadStagingProfile::class);
+        Route::get('coops/{coop}/integration/v2/light', [LightControlController::class, 'show'])->middleware(LoadStagingProfile::class);
+        Route::put('coops/{coop}/integration/v2/light/mode', [LightControlController::class, 'mode'])->middleware(LoadStagingProfile::class);
         Route::put('coops/{coop}/integration/v2/configuration', [IntegrationV2Controller::class, 'update'])->middleware(LoadStagingProfile::class);
         Route::post('coops/{coop}/integration/v2/light/commands', [IntegrationV2Controller::class, 'command'])->middleware(LoadStagingProfile::class);
         Route::get('coops/{coop}/integration/v2/monitoring', [IntegrationV2Controller::class, 'monitoring'])->middleware(LoadStagingProfile::class);

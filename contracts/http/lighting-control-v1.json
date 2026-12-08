@@ -1,0 +1,25 @@
+{
+  "contract": "poultriq_lighting_control_v1",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_A",
+  "as_of": "2026-12-01T08:00:00Z",
+  "valid_until": "2026-12-01T08:00:10.000000Z",
+  "capabilities": {
+    "mode_selection": true,
+    "manual_commands": true,
+    "manual_physical_control": false,
+    "local_auto_resume_supported": false,
+    "control_scope": "isolated_staging"
+  },
+  "unavailable_reason": null,
+  "telemetry_online": true,
+  "online": true,
+  "authority": "backend_light",
+  "requested_mode": "manual",
+  "applied_mode": "manual",
+  "configuration": {"version": 1, "status": "applied", "applied": true},
+  "command": null,
+  "gpio_reported": null,
+  "reported_at": null,
+  "physical_verified": false
+}
