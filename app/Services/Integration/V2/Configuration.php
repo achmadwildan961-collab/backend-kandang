@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Firmware\V2\Contract;
 use App\Services\Integration\CanonicalPayload;
 use App\Services\Integration\Live\Channel;
+use App\Services\Integration\LocalLighting\Policy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -21,6 +22,7 @@ class Configuration
             $locked = Device::whereKey($device->id)->lockForUpdate()->firstOrFail();
             Boundary::require($actor->fresh()->canAccessCoop($coop) && $actor->fresh()->isAdmin(), 'Admin authorization required.');
             Boundary::require($locked->coop_id === $coop->id && $locked->type === 'esp32', 'Indoor device scope required.');
+            Boundary::require(! Policy::owns($locked), 'Local AUTO device cannot receive demo configuration.');
             $old = DB::table('v2_configurations')->where('device_id', $locked->id)->first();
             abort_if(($old?->config_version ?? 0) !== $expected, 409, 'V2 configuration version conflict.');
             $wire = ['schema_version' => 2, 'contract' => 'phase8_4_demo_v2', 'coop_id' => $coop->id,
@@ -52,7 +54,12 @@ class Configuration
     public function stage(Device $device, string $kind, array $wire, ?int $actor = null): int
     {
         Boundary::require(DB::transactionLevel() > 0, 'Outbox requires transaction.');
-        app(Contract::class)->validate($kind, $wire);
+        if (in_array($kind, ['lighting-mode', 'lighting-command'], true)) {
+            app(\App\Services\Integration\LocalLighting\Contract::class)->validate($wire, now()->timestamp);
+            Boundary::require($wire['kind'] === str_replace('-', '_', $kind), 'Local outbox kind mismatch.');
+        } else {
+            app(Contract::class)->validate($kind, $wire);
+        }
         Boundary::require($wire['coop_id'] === $device->coop_id && $wire['device_identifier'] === $device->device_identifier,
             'Outbox device mismatch.');
         $id = DB::table('v2_deliveries')->insertGetId(['coop_id' => $device->coop_id, 'device_id' => $device->id,

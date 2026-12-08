@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Coop;
 use App\Services\Calibration\BenchControl;
 use App\Services\Integration\Live\Preflight;
+use App\Services\Integration\LocalLighting\Control;
 use App\Services\Integration\V2\Boundary;
 use App\Services\Integration\V2\Configuration;
 use App\Services\Integration\V2\Lighting;
@@ -43,6 +44,18 @@ class IntegrationV2Controller extends Controller
     public function command(Request $request, Coop $coop)
     {
         Gate::authorize('updateSettings', $coop);
+        if ($request->has('protocol')) {
+            $data = $this->validateInput($request, ['protocol' => 'required|in:poultriq_local_lighting_v1',
+                'device_identifier' => 'required|string|max:100', 'request_id' => 'required|uuid',
+                'lighting_revision' => 'required|integer|min:1|max:2147483646', 'desired_state' => 'required|boolean',
+                'ttl_seconds' => 'required|integer|min:1|max:30']);
+            abort_unless(is_bool($data['desired_state']), 422, 'A JSON boolean is required.');
+            $device = $coop->devices()->where('device_identifier', $data['device_identifier'])->where('type', 'esp32')->firstOrFail();
+            $row = $this->contractCall(fn () => app(Control::class)->command($device, $request->user(), $data['request_id'],
+                (int) $data['lighting_revision'], $data['desired_state'], (int) $data['ttl_seconds']));
+
+            return response()->json(['data' => $this->delivery($row)], 202);
+        }
         $data = $this->validateInput($request, ['device_identifier' => 'required|string|max:100', 'request_id' => 'required|uuid',
             'config_version' => 'required|integer|min:1|max:2147483647', 'desired_state' => 'required|boolean',
             'ttl_seconds' => 'required|integer|min:1|max:30']);

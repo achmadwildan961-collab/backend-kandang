@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\Calibration\BenchConfiguration;
 use App\Services\Integration\IntegrationPolicy;
 use App\Services\Integration\Live\Channel;
+use App\Services\Integration\LocalLighting\Policy;
+use App\Services\Integration\LocalLighting\Projection;
 use Illuminate\Support\Facades\DB;
 
 /** REST projection over the existing V2 outbox. Never enables physical transport. */
@@ -15,6 +17,9 @@ class LightControl
 {
     public function snapshot(Coop $coop, ?Device $device): array
     {
+        if ($device && Policy::owns($device)) {
+            return app(Projection::class)->snapshot($device);
+        }
         $config = $device ? app(Configuration::class)->current($device) : null;
         $monitor = $device ? app(Monitor::class)->device($device) : null;
         $session = $device ? DB::table('v2_sessions')->where('coop_id', $coop->id)->where('device_id', $device->id)->where('current', true)->first() : null;
@@ -69,6 +74,8 @@ class LightControl
 
     public function mode(Coop $coop, Device $device, User $actor, string $mode, int $expected): array
     {
+        abort_if(Policy::owns($device), 409, 'Explicit local protocol and lighting revision required.');
+
         return DB::transaction(function () use ($coop, $device, $actor, $mode, $expected) {
             Coop::whereKey($coop->id)->lockForUpdate()->firstOrFail();
             $device = Device::whereKey($device->id)->where('coop_id', $coop->id)->where('type', 'esp32')->lockForUpdate()->firstOrFail();

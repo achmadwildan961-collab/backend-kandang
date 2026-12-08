@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "contract": "poultriq_local_lighting_v1",
+  "kind": "lighting_mode",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_A",
+  "boot_id": "00000000-0000-4000-8000-000000000011",
+  "lighting_revision": 2,
+  "mode": "manual",
+  "expires_at": "2026-12-08T10:00:30Z",
+  "request_id": "00000000-0000-4000-8000-000000000020",
+  "generated_at": "2026-12-08T10:00:00Z"
+}

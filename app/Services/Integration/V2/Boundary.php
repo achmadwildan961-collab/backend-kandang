@@ -38,6 +38,7 @@ final class Boundary
     public static function topic(Device $device, string $kind): string
     {
         $suffix = ['config' => 'config/threshold', 'light-command' => 'actuator/set',
+            'lighting-mode' => 'actuator/set', 'lighting-command' => 'actuator/set', 'lighting-ack' => 'actuator/ack',
             'report' => 'actuator/status', 'ack' => 'ack', 'display' => 'display'][$kind];
 
         return "smart-kandang/coops/{$device->coop_id}/devices/{$device->device_identifier}/integration/v2/$suffix";

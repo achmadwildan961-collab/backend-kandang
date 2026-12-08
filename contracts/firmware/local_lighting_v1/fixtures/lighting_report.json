@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "contract": "poultriq_local_lighting_v1",
+  "kind": "lighting_report",
+  "coop_id": 1,
+  "device_identifier": "ESP32_DEVICE_A",
+  "boot_id": "00000000-0000-4000-8000-000000000011",
+  "lighting_revision": 2,
+  "mode": "manual",
+  "expires_at": "2026-12-08T10:00:30Z",
+  "message_id": "00000000-0000-4000-8000-000000000022",
+  "sequence": 3,
+  "sent_at": "2026-12-08T10:00:01Z",
+  "authority": "remote_manual",
+  "last_request_id": "00000000-0000-4000-8000-000000000021",
+  "override_expires_at": "2026-12-08T10:00:30Z",
+  "feedback_kind": "gpio",
+  "gpio_state": null,
+  "physical_verified": false
+}

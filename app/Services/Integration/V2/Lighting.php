@@ -9,6 +9,7 @@ use App\Services\Bh1750Telemetry;
 use App\Services\Calibration\BenchConfiguration;
 use App\Services\Firmware\V2\Contract;
 use App\Services\Integration\Live\Channel;
+use App\Services\Integration\LocalLighting\Policy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -16,6 +17,7 @@ class Lighting
 {
     public function manual(Device $device, User $actor, string $requestId, int $version, bool $desired, int $ttl): object
     {
+        Boundary::require(! Policy::owns($device), 'Local lighting requires explicit protocol/revision.');
         abort_unless(Channel::enabled(), 409, 'V2 commands blocked pending transport and hardware acceptance.');
         Boundary::require($actor->fresh()->isAdmin() && $actor->fresh()->canAccessCoop($device->coop), 'Active Admin required.');
 
@@ -24,6 +26,9 @@ class Lighting
 
     public function automatic(Device $device): ?object
     {
+        if (Policy::owns($device)) {
+            return null;
+        }
         if (app(BenchConfiguration::class)->enabled($device->coop)) {
             return null; // New policy is backend preview only; V2 cannot express its power budget.
         }

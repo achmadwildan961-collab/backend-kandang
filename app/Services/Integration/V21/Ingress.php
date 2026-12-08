@@ -70,8 +70,8 @@ class Ingress
                         'boot_id' => $wire['boot_id'], 'current' => true, 'protocol' => 'v2.1', 'created_at' => now(), 'updated_at' => now()]);
                     $session = DB::table('v2_sessions')->find($id);
                     DB::table('v2_reports')->where('device_id', $device->id)->delete();
-                    DB::table('v2_deliveries')->where('device_id', $device->id)->where('kind', 'light-command')
-                        ->whereIn('status', ['pending', 'published'])->update(['status' => 'failed', 'reason' => 'boot_changed',
+                    DB::table('v2_deliveries')->where('device_id', $device->id)->whereIn('kind', ['light-command', 'lighting-mode', 'lighting-command'])
+                        ->whereIn('status', ['pending', 'published', 'acknowledged'])->update(['status' => 'failed', 'reason' => 'boot_changed',
                             'lease_token' => null, 'lease_until' => null, 'updated_at' => now()]);
                     $config = app(Configuration::class)->current($device);
                     if ($config && Boundary::time($config['expires_at'])->isFuture()) {

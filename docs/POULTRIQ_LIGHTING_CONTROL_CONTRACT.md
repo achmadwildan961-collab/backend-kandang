@@ -1,7 +1,8 @@
 # Poultriq coordinated lighting REST contract
 
 8 Desember 2026. Implemented HTTP contract: `poultriq_lighting_control_v1`.
-Classification **NO_FIRMWARE_CHANGE** for these REST additions. No existing wire lock/schema was edited.
+Classification **NO_FIRMWARE_CHANGE** for the original REST projection; **FIRMWARE_SYNC_REQUIRED** for the
+opt-in local lighting extension documented at the end. No existing wire lock/schema was edited.
 The current real ESP32 local AUTO firmware is maintained separately and has not been inspected or changed.
 Physical manual control remains **unsupported/safety-gated**, even when local AUTO works.
 
@@ -11,7 +12,7 @@ CURRENT: legacy GET lighting schema 2 exposes BH1750 and blocked settings; legac
 returns 409. Existing V2 Configuration, Lighting, Monitor, transactional outbox and V2.1 ACK/session/HMAC
 can exercise remote control in isolated staging. Its lighting authority is `backend_light`, not the owner's
 working ESP32 local AUTO implementation. TARGET: Admin mode/ON/OFF with reliable status, User read-only.
-GAP: no accepted physical local-AUTO override protocol/firmware or verified physical feedback path.
+GAP at the original baseline: no accepted physical local-AUTO override protocol/firmware or verified physical feedback path.
 RISK: enabling an unimplemented command, replacing thermal/gas settings, treating HTTP 202 as relay ON.
 DEPENDENCY: latest working firmware, hardware approval and versioned local-AUTO handoff below.
 ACTION: project the existing pipeline through an additive API, preserve all gates, and implement Flutter
@@ -108,6 +109,73 @@ by the parser, but **no backend path in this release advertises it**. Local AUTO
 ## Remaining physical activation work
 
 See `POULTRIQ_LIGHTING_FIRMWARE_HANDOFF.md`. Updating firmware alone is insufficient: approved versioned
-local-AUTO support and backend transport/validator/capability acceptance are also required. Do not change a boolean
+local-AUTO firmware and physical transport/capability acceptance are also required. Do not change a boolean
 to bypass current gates. Current mode command uses full existing V2 demo config only in isolated staging; never
 feed its old thermal/gas calibration into the separately maintained working AUTO firmware.
+
+## Additive local lighting extension (8 December 2026)
+
+The backend now implements `poultriq_local_lighting_v1`, separately from the old V2 demo configuration.
+Existing three URIs, Sanctum/RBAC, responses for old V2 devices, and the original fixture remain unchanged.
+No Flutter files were changed. Local-protocol devices require an **additive Flutter adapter** before controls work:
+the existing parser correctly disables controls when configuration.version is null. Do not relabel a lighting
+revision as config_version to bypass that guard.
+
+GET selects the local projection only for an explicitly reserved/local-protocol device. Existing top-level fields
+are retained with these exact changes/additions:
+
+| Field | Local protocol semantics |
+|---|---|
+| protocol | poultriq_local_lighting_v1 |
+| version_domain | lighting_revision |
+| lighting_revision | Lighting-only server CAS integer, initially 1 after authenticated AUTO report; otherwise null |
+| configuration | `{version:null,status:"not_applicable",applied:false}`; old demo config is never reused |
+| authority | local_auto / remote_manual only from fresh current-revision report; otherwise unknown |
+| requested_mode | Latest Admin request (can remain manual in history after expiry) |
+| applied_mode | Fresh current-boot/current-revision reported mode; null without valid feedback |
+| mode_request | null or `{request_id,status,reason}` |
+| lease_expires_at | Original bounded MANUAL deadline or null; never implicitly extended |
+| command | Same shape as before; requested boolean, status/reason/expiry, acknowledged separate from GPIO |
+| gpio_reported | Reported GPIO boolean/null; signed physical path accepts null only before acceptance |
+| capabilities.mode_selection | Approved isolated local protocol + current enrolled session + fresh local report |
+| capabilities.manual_commands | Above + current MANUAL mode accepted/applied ACK + unexpired lease |
+| capabilities.manual_physical_control / local_auto_resume_supported | false; simulator tests cannot grant either |
+| capabilities.control_scope | isolated_staging or unavailable |
+| physical_verified | false |
+
+`valid_until` remains bounded by ten seconds and available session/report/approval/manual deadlines.
+A dropped mode request can leave device revision behind. Its fresh AUTO-only diagnostic report permits a new mode
+CAS but does not set applied_mode/GPIO or authorize manual commands. Revision never rolls backward.
+
+PUT the existing `/light/mode`, explicit new protocol (all these fields required, all other fields rejected):
+
+```json
+{"protocol":"poultriq_local_lighting_v1","device_identifier":"ESP32_DEVICE_A","request_id":"00000000-0000-4000-8000-000000000020","lighting_mode":"manual","expected_lighting_revision":1,"ttl_seconds":30}
+```
+
+Returns HTTP 202 `{data:<GET projection>,request_id:<same UUID>}`. The new revision is 2. Use auto to return to local
+AUTO and the latest expected_lighting_revision. New mode intents always increment the revision; identical UUID
+retries return original history, not another revision. No configuration row or heater/cooling/gas setting is written.
+
+POST the existing `/light/commands`, after mode ACK (all fields required):
+
+```json
+{"protocol":"poultriq_local_lighting_v1","device_identifier":"ESP32_DEVICE_A","request_id":"00000000-0000-4000-8000-000000000021","lighting_revision":2,"desired_state":true,"ttl_seconds":30}
+```
+
+OFF uses false and a fresh UUID. TTL is 1..30, capped to remaining mode/session/approval validity. Response keeps
+the existing delivery shape with `kind:"lighting-command"`, `config_version:null`, new immutable wire payload,
+and `physical_verified:false`. The Flutter adapter must accept this kind only for the explicit protocol and use
+lighting_revision from GET/payload. It must not send either legacy version field in a local-protocol request.
+
+Flutter delta is limited to protocol/revision parsing and serialization, mode UUID/TTL, new delivery kind and
+mode/lease status display. Keep freshness, Admin-only guard, no optimistic GPIO, no silent retries or lease renewal.
+Old devices and old requests still use the original contract above. No new API base/IP/dart-define is needed.
+
+Errors: 401 auth, 403 role/scope, 404 wrong registered coop/device/type, 409 approval unavailable or CAS conflict,
+422 invalid schema/mode/lease/session/report/reused UUID collision, 429 more than one new device intent/second.
+Transport failures remain queued with transport_retry then fail after existing retry budget or expire; rejected
+device ACK exposes its reason. A 202/published/acknowledged response is never physical success.
+
+New migration: local state/ACK tables and nullable requested_ttl_seconds on the existing outbox; no old data
+backfill and no network changes. Defaults in local_lighting.php are OFF/empty. No production migration was run.

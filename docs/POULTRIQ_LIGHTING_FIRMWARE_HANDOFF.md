@@ -1,8 +1,10 @@
 # ESP32 local AUTO + remote lighting handoff
 
 8 Desember 2026. **No firmware changed or uploaded. No relay/broker live acceptance performed.**
-This document distinguishes existing exact staging wire from a proposed local-AUTO extension. The extension is
-**FIRMWARE_DECISION_REQUIRED**, then **FIRMWARE_SYNC_REQUIRED** after review. It is not an accepted live contract.
+The local-AUTO extension below now has implemented Laravel validators, transactional outbox dispatch,
+session-bound ACK/report ingestion and REST projection. Classification: **FIRMWARE_SYNC_REQUIRED**.
+Physical activation and unresolved sensor/clock fault behavior remain **FIRMWARE_DECISION_REQUIRED**.
+This is an implementation contract, not hardware acceptance or permission to enable relays.
 Do not replace the owner's working local AUTO source with old GitHub firmware.
 
 ## Preserve the working installation
@@ -72,35 +74,39 @@ UUID identity + payload hash prevent duplicate execution/collision; duplicate sa
 Per-boot feedback sequence is strictly increasing; new boot invalidates old commands/reports and requires hello/ready/config ACK.
 Current V2 commands have UUID/time/version (no invented sequence field); ACK/report sequence is separate. Preserve strict schemas.
 
-## Required local-AUTO extension: exact proposed delta, NOT implemented
+## Implemented local-AUTO protocol: poultriq_local_lighting_v1
 
 Current V2 `backend_light` auto sends backend decisions; its fail-safe is not the working local AUTO.
-Do not silently change its meaning. Use an explicitly negotiated new contract marker, proposed
+Do not silently change its meaning. Use the explicitly versioned contract marker
 `poultriq_local_lighting_v1`, retaining existing signed topic namespace/outbox/identity. Validators must dispatch
-by marker without weakening V1/V2/V2.1. No device currently advertises this marker; no acceptance flag is added here.
+by marker without weakening V1/V2/V2.1. This backend implementation does not prove any installed ESP32 supports it.
+Normative schemas/fixtures: `contracts/firmware/local_lighting_v1/{schemas,fixtures}/lighting_{mode,command,ack,report}.json`.
+All fields listed by the schemas are required; unknown fields and duplicate JSON keys are rejected. No nested objects.
+This new report includes mandatory `expires_at` to make report freshness explicit. Old schemas are unchanged.
 
-Proposed **mode-only** JSON (same actuator/set topic, non-retained) has exactly these fields:
+**Mode-only** JSON (same actuator/set topic, non-retained) has exactly these fields:
 
 ```json
 {"schema_version":1,"contract":"poultriq_local_lighting_v1","kind":"lighting_mode","coop_id":1,"device_identifier":"ESP32_DEVICE_A","request_id":"00000000-0000-4000-8000-000000000020","boot_id":"00000000-0000-4000-8000-000000000011","lighting_revision":2,"mode":"manual","generated_at":"2026-12-08T10:00:00Z","expires_at":"2026-12-08T10:00:30Z"}
 ```
 
-Proposed ON/OFF JSON uses same envelope, kind=`lighting_command`, mode=`manual`, adds actuator=`light` and
+ON/OFF JSON uses same envelope, kind=`lighting_command`, mode=`manual`, adds actuator=`light` and
 desired_state JSON boolean. Mode schema forbids desired_state; command schema requires it. Both forbid all other fields.
 coop_id/revision positive 32-bit integer; IDs UUID; registered identifier `[A-Za-z0-9_-]{1,100}`; mode auto/manual;
-TTL 1..30 seconds. revision is a **lighting-only CAS domain**, never the thermal/gas config revision. Backend must map
-the existing REST expected version to that approved domain in a separately versioned REST revision, not reinterpret it now.
+TTL 1..30 seconds. Revision is a **lighting-only CAS domain**, never the thermal/gas config revision.
+REST selects it with `protocol` and explicit `expected_lighting_revision` / `lighting_revision` fields;
+`expected_config_version` and `config_version` keep their old V2 meaning and are rejected for local-protocol writes.
 
-Proposed ACK envelope: schema_version=1, contract marker above, kind=lighting_ack, coop_id, device_identifier,
+ACK envelope: schema_version=1, contract marker above, kind=lighting_ack, coop_id, device_identifier,
 message_id UUID, request_id UUID, boot_id UUID, sequence positive 32-bit integer, lighting_revision, sent_at,
 expires_at (original command expiry), status accepted/applied/rejected, reason null or same rejection enum above,
 mode auto/manual, gpio_state bool/null. GPIO-only applied requires a verified physical driver; it still does not prove lamp current.
-Proposed report on actuator/status: same identity/time/sequence/revision envelope, kind=lighting_report, mode auto/manual,
+Report on actuator/status: same identity/time/sequence/revision envelope including expires_at, kind=lighting_report, mode auto/manual,
 authority local_auto/remote_manual, last_request_id UUID/null, override_expires_at UTC/null, feedback_kind=gpio,
-gpio_state bool/null, physical_verified=false. No thermal fields. Firmware/REST validators/schema fixtures for this proposed
-marker remain work for the coordinated firmware acceptance phase; existing schemas will reject it today.
+gpio_state bool/null, physical_verified=false. No thermal fields. The signed backend accepts null GPIO and accepted/rejected
+ACK only until physical acceptance exists. Unit simulators can exercise boolean reports; that is not hardware evidence.
 
-## Proposed state machine for acceptance
+## Required ESP32 state machine (backend coordination implemented; firmware work remains)
 
 | State/event | Required behavior |
 |---|---|
@@ -126,6 +132,124 @@ Verify five DHT/V1 batches, BH1750/AHT20/LCD, heater/cooling thresholds/interloc
 AUTO disabled remain unchanged. GPIO32 readback is output-register evidence only; independent lamp sensing is separate.
 
 Before real activation: review the actual working firmware source and board wiring/polarity/boot safety; approve the
-new version/authority/fault behavior; implement backend validator/outbox dispatch/capability binding for that version;
+new version/authority/fault behavior; implement the compatible ESP32 driver and a reviewed physical acceptance policy/transport;
 prove TLS/ACL/HMAC/enrollment, isolated integration, no-load GPIO then load acceptance. Current loopback transport and
 physical gates must remain intact until a separate reviewed activation change. Do not flip flags or transplant full demo config.
+
+## Exact local lighting examples
+
+These use illustrative registered identity and historical timestamps. Substitute the actual enrolled identity/boot,
+fresh UTC time, unique UUIDs and current revision; never replay these examples against a device.
+
+MANUAL ON after mode revision 2 was accepted (command expires no later than the mode lease):
+
+```json
+{"schema_version":1,"contract":"poultriq_local_lighting_v1","kind":"lighting_command","coop_id":1,"device_identifier":"ESP32_DEVICE_A","request_id":"00000000-0000-4000-8000-000000000021","boot_id":"00000000-0000-4000-8000-000000000011","lighting_revision":2,"mode":"manual","actuator":"light","desired_state":true,"generated_at":"2026-12-08T10:00:01Z","expires_at":"2026-12-08T10:00:30Z"}
+```
+
+MANUAL OFF, a new intent at the same revision, superseding ON without changing the lease:
+
+```json
+{"schema_version":1,"contract":"poultriq_local_lighting_v1","kind":"lighting_command","coop_id":1,"device_identifier":"ESP32_DEVICE_A","request_id":"00000000-0000-4000-8000-000000000023","boot_id":"00000000-0000-4000-8000-000000000011","lighting_revision":2,"mode":"manual","actuator":"light","desired_state":false,"generated_at":"2026-12-08T10:00:02Z","expires_at":"2026-12-08T10:00:30Z"}
+```
+
+Accepted OFF ACK; acceptance is not GPIO evidence:
+
+```json
+{"schema_version":1,"contract":"poultriq_local_lighting_v1","kind":"lighting_ack","coop_id":1,"device_identifier":"ESP32_DEVICE_A","message_id":"00000000-0000-4000-8000-000000000024","request_id":"00000000-0000-4000-8000-000000000023","boot_id":"00000000-0000-4000-8000-000000000011","sequence":5,"lighting_revision":2,"sent_at":"2026-12-08T10:00:03Z","expires_at":"2026-12-08T10:00:30Z","status":"accepted","reason":null,"mode":"manual","gpio_state":null}
+```
+
+Current signed-staging report (no physical GPIO claim):
+
+```json
+{"schema_version":1,"contract":"poultriq_local_lighting_v1","kind":"lighting_report","coop_id":1,"device_identifier":"ESP32_DEVICE_A","message_id":"00000000-0000-4000-8000-000000000025","boot_id":"00000000-0000-4000-8000-000000000011","sequence":6,"lighting_revision":2,"sent_at":"2026-12-08T10:00:04Z","expires_at":"2026-12-08T10:00:30Z","mode":"manual","authority":"remote_manual","last_request_id":"00000000-0000-4000-8000-000000000023","override_expires_at":"2026-12-08T10:00:30Z","feedback_kind":"gpio","gpio_state":null,"physical_verified":false}
+```
+
+After future physical acceptance only, actual GPIO readback may replace null with false/true. No inference from an ACK.
+An `applied` ACK requires boolean gpio_state (matching desired_state for a command); it never writes the report store.
+It is currently rejected on the signed path, as are boolean GPIO reports. `physical_verified` can never be true.
+
+RETURN TO AUTO increments the lighting revision, invalidates pending older manual commands and requests local control:
+
+```json
+{"schema_version":1,"contract":"poultriq_local_lighting_v1","kind":"lighting_mode","coop_id":1,"device_identifier":"ESP32_DEVICE_A","request_id":"00000000-0000-4000-8000-000000000026","boot_id":"00000000-0000-4000-8000-000000000011","lighting_revision":3,"mode":"auto","generated_at":"2026-12-08T10:00:05Z","expires_at":"2026-12-08T10:00:30Z"}
+```
+
+AUTO report after acceptance (or expiry fallback, using the last accepted revision and last request):
+
+```json
+{"schema_version":1,"contract":"poultriq_local_lighting_v1","kind":"lighting_report","coop_id":1,"device_identifier":"ESP32_DEVICE_A","message_id":"00000000-0000-4000-8000-000000000027","boot_id":"00000000-0000-4000-8000-000000000011","sequence":8,"lighting_revision":3,"sent_at":"2026-12-08T10:00:07Z","expires_at":"2026-12-08T10:00:30Z","mode":"auto","authority":"local_auto","last_request_id":"00000000-0000-4000-8000-000000000026","override_expires_at":null,"feedback_kind":"gpio","gpio_state":null,"physical_verified":false}
+```
+
+REJECTED COMMAND before expiry:
+
+```json
+{"schema_version":1,"contract":"poultriq_local_lighting_v1","kind":"lighting_ack","coop_id":1,"device_identifier":"ESP32_DEVICE_A","message_id":"00000000-0000-4000-8000-000000000028","request_id":"00000000-0000-4000-8000-000000000023","boot_id":"00000000-0000-4000-8000-000000000011","sequence":7,"lighting_revision":2,"sent_at":"2026-12-08T10:00:04Z","expires_at":"2026-12-08T10:00:30Z","status":"rejected","reason":"physical_outputs_disabled","mode":"manual","gpio_state":null}
+```
+
+EXPIRED COMMAND example: receiving the OFF JSON above at `2026-12-08T10:00:30Z` or later must not change GPIO.
+Do not extend its expires_at to make a late ACK valid. Backend derives status `expired` without feedback and rejects
+expired ACKs. Firmware logs reason `expired` locally and sends a fresh AUTO report when the mode lease ends.
+The ACK reason enum also includes `invalid`, `unauthorized`, `mode_mismatch`, `version_mismatch`, `replay`.
+For unauthenticated/tampered frames discard without ACK. Expired frames cannot provide valid live ACK evidence.
+
+## Session, CAS, lease and retry details
+
+- Reuse the existing strict V2.1 hello/ready schemas and signed handshake, not a new MQTT client or credentials.
+  Hello/ready carry schema_version=2 and contract=phase8_4_demo_v2_1; all lighting messages use schema_version=1
+  and the new marker. Ready has 120-second enrollment. Renew with a fresh hello UUID/time/sequence before expiry;
+  the hello sequence and all local/legacy feedback sequences share one monotonically increasing per-boot counter.
+  Backend requires a current nonexpired V2.1 enrolled boot, legacy online telemetry, and a fresh local report.
+- Start a newly provisioned device at lighting_revision=1, AUTO, last_request_id=null. Send a signed AUTO report
+  after ready. The backend does not send demo config. Persist the last lighting revision separately from thermal NVS.
+  Do not persist a MANUAL lease across reboot. New boot UUID requires a new handshake and AUTO report.
+- Each new REST mode intent performs CAS and increments server lighting_revision by one, even if mode is unchanged.
+  Firmware accepts a mode revision strictly greater than its stored revision (gaps allowed after dropped requests);
+  same UUID+identical payload is a duplicate, not a renewal. Conflicting bytes/old revisions are rejected.
+  An ON/OFF command must match the accepted MANUAL revision exactly; it never increments that revision.
+- Mode `expires_at` is the MANUAL authority deadline, capped by 30 seconds, enrollment and approval expiry.
+  ON/OFF expires_at is its acceptance deadline, capped by the same mode lease; a shorter command TTL does not
+  renew or lengthen authority. Once accepted, its output is held only until the MANUAL lease or a newer valid intent.
+  After the command acceptance window, do not cite that expired command as a current manual GPIO report: cite the
+  active mode request instead. Physical status remains separate from historic command acceptance.
+- Mode accepted/applied ACK is required before backend stages ON/OFF. Firmware sends ACK before a MANUAL report.
+  Firmware must reject or simulate writes with outputs disabled; never report fake applied state. Backend accepts
+  physical bool/applied only in the in-memory test simulator; signed staging rejects it.
+- Manual reports must have exact mode override_expires_at, report expires_at <= lease, and reference a published
+  current-boot mode or latest nonexpired command. AUTO reports have override_expires_at=null. Fresh report/ACK
+  TTL is 1..30 seconds, sent_at <= server now < expires_at. ACK expiry must exactly equal original request expiry.
+- Feedback UUID/hash duplicates return duplicate without refreshing liveness or extending deadlines. Collisions,
+  stale timestamps, decreasing/reused sequence, retired boot, wrong topic/device/coop/revision are rejected.
+  ACK cannot regress from applied/rejected to accepted. A superseded request cannot acknowledge a newer intent.
+- If mode delivery is lost, server CAS may be ahead of the device. Only a fresh AUTO report with a lower revision
+  is allowed for diagnostics when no acknowledged manual lease is active and it does not regress the last report
+  on that boot. It cannot claim applied mode/GPIO or authorize manual commands. A new CAS mode request catches up
+  with a higher revision; no replay or automatic lease renewal. Above-current revisions and old manual ACKs reject.
+- Reboot invalidates all queued/published/acknowledged old-boot local requests. Server revision remains monotonic;
+  first new-boot report must be AUTO with last_request_id=null. Retired-boot messages never revive a lease.
+- Transactional v2_deliveries is reused with lighting-mode / lighting-command kinds, config_version=NULL and
+  immutable payload/hash. Existing worker, transport claim token, max three attempts and five-second failure retry
+  apply. After successful broker publish, transient commands are not automatically resent while awaiting ACK;
+  expiry is visible in REST and the existing sweeper. PUBACK is never device ACK or physical success.
+- New intents are limited to one per device per second. Retries with identical REST UUID, actor, scope, TTL and
+  content return original history even after expiry; no new delivery/lease. Refresh before issuing another intent.
+
+## Deployment and activation boundary
+
+`config/local_lighting.php` defaults enabled=false with no devices. A separately reviewed isolated setup must
+provide registered identifier, coop_id, exact contract marker, reviewed firmware_sha256, review_reference and UTC
+expires_at, consistently for HTTP and worker processes. This is an operator attestation, not remote binary attestation.
+Actual protocol participation is evidenced by an authenticated local lighting report on the current boot.
+The existing signed staging profile, HMAC keys, ACL digest and loopback/isolated DB checks are still mandatory.
+No new env variables or network settings are introduced. No production transport is added.
+
+Once an identifier is reserved or has local state, legacy demo configuration and backend-generated lighting are
+blocked even if local approval expires. Never remove that reservation to bypass a failed local-protocol handshake.
+Schema migration adds only local_lighting_states, local_lighting_acks and nullable v2_deliveries.requested_ttl_seconds;
+it does not backfill/reinterpret old configuration. Run migration only under a separately approved deployment process.
+
+Physical capability and local_auto_resume_supported remain false. `Policy::physical()` is an explicit deny seam;
+no request/config flag can change it. Future activation must implement a reviewed acceptance provider bound to
+registered identity, firmware build/capability, session, wiring and approved transport. That production adapter and
+physical acceptance provider are deliberately not implemented or enabled here. Fallback fault policy, real GPIO,
+TLS/ACL/broker delivery, installation, no-load/load testing and independent lamp feedback remain unverified.

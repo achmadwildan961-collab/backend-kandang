@@ -10,6 +10,8 @@ use App\Services\Firmware\V2\Contract;
 use App\Services\Integration\CanonicalPayload;
 use App\Services\Integration\IntegrationPolicy;
 use App\Services\Integration\Live\Channel;
+use App\Services\Integration\LocalLighting\Control;
+use App\Services\Integration\LocalLighting\Policy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -46,8 +48,13 @@ class Dispatcher
             Coop::whereKey($candidate->coop_id)->lockForUpdate()->firstOrFail();
             $device = Device::whereKey($candidate->device_id)->lockForUpdate()->firstOrFail();
             $row = DB::table('v2_deliveries')->where('id', $id)->lockForUpdate()->first();
+            if (in_array($row->kind, ['lighting-mode', 'lighting-command'], true)
+                && in_array($row->status, ['pending', 'published', 'acknowledged'], true)
+                && Boundary::time($row->expires_at)->lte(now())) {
+                return $this->finish($id, 'expired', 'expired');
+            }
             if (! in_array($row->status, ['pending', 'published', 'acknowledged'], true)
-                || ($row->kind !== 'config' && $row->status === 'published')) {
+                || ($row->kind !== 'config' && in_array($row->status, ['published', 'acknowledged'], true))) {
                 return 'skipped';
             }
             if (Boundary::time($row->expires_at)->lte(now())) {
@@ -124,6 +131,13 @@ class Dispatcher
 
     public function validateCurrent(object $row, Device $device, array $wire): void
     {
+        if (in_array($row->kind, ['lighting-mode', 'lighting-command'], true)) {
+            app(Control::class)->validateDelivery($row, $device, $wire);
+
+            return;
+        }
+        Boundary::require(! in_array($row->kind, ['config', 'light-command'], true)
+            || ! Policy::owns($device), 'Local AUTO authority excludes legacy demo delivery.');
         Boundary::require($row->kind !== 'light-command' || ! app(BenchConfiguration::class)->enabled($device->coop),
             'Bench policy cannot publish the legacy light command.');
         app(Contract::class)->validate($row->kind, $wire);
