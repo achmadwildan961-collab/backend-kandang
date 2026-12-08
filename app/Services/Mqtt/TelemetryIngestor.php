@@ -9,6 +9,7 @@ use App\Services\HumidityContract;
 use App\Services\Integration\V2\Alerts;
 use App\Services\LightingContract;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
 class TelemetryIngestor
@@ -16,6 +17,21 @@ class TelemetryIngestor
     public function __construct(private DeviceResolver $devices, private PayloadValidator $validator, private AlertEvaluationService $alerts) {}
 
     public function ingest(string $topic, string $payload, bool $retained = false): string
+    {
+        $started = hrtime(true);
+        $received = now()->toISOString();
+        $outcome = 'error';
+        try {
+            return $outcome = $this->ingestTransaction($topic, $payload, $retained);
+        } finally {
+            if (config('monitoring.timing_diagnostics')) {
+                Log::info('MQTT ingestion timing.', ['outcome' => $outcome, 'duration_ms' => round((hrtime(true) - $started) / 1e6, 3),
+                    'received_at' => $received, 'transaction_returned_at' => now()->toISOString(), 'outer_transaction_level' => DB::transactionLevel()]);
+            }
+        }
+    }
+
+    private function ingestTransaction(string $topic, string $payload, bool $retained): string
     {
         // Retained snapshots must never impersonate a current heartbeat on reconnect.
         if ($retained) {
@@ -92,7 +108,7 @@ class TelemetryIngestor
                 $fresh = $seen->gte(now()->subSeconds(max(1, config('mqtt.offline_after_seconds'))));
                 $locked->update(['last_seen_at' => $seen, 'connection_status' => $fresh ? ($data['status'] ?? 'online') : 'offline']);
             }
-            $this->alerts->evaluate($coop);
+            $this->alerts->evaluate($coop, evaluateSensors: $kind === 'telemetry');
             if (config('integration_v2.notifications_enabled') === true) {
                 app(Alerts::class)->evaluate($coop);
             }

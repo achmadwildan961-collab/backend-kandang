@@ -14,6 +14,26 @@ use Tests\V2TestCase;
 
 class BenchCalibrationTest extends V2TestCase
 {
+    public function test_zero_after_high_preserves_incident_and_legacy_policy_is_explicitly_inactive(): void
+    {
+        $this->ready();
+        foreach ([0, 15, 15] as $seconds) {
+            $this->travel($seconds)->seconds();
+            $this->sample();
+        }
+        $events = $this->coop->events()->where('event_type', 'phase8_4_v2_abnormal')->count();
+        $this->getJson("/api/v1/coops/{$this->coop->id}/sensors/latest?schema_version=2")->assertOk()
+            ->assertJsonPath('data.gas.alert_policy', 'bench_adc_v1')->assertJsonPath('data.gas.legacy_alert_enabled', false)
+            ->assertJsonPath('data.gas.condition', 'unknown')->assertJsonPath('data.bench_control.gas.classification', 'HIGH');
+        foreach ([15, 15, 15] as $seconds) {
+            $this->travel($seconds)->seconds();
+            $this->assertSame('UNKNOWN', $this->sample(0)['gas']['classification']);
+        }
+        $this->assertSame($events, $this->coop->events()->where('event_type', 'phase8_4_v2_abnormal')->count());
+        $this->assertSame(0, $this->coop->events()->where('event_type', 'phase8_4_v2_recovery')->count());
+        $this->assertSame(0, $this->coop->events()->where('event_type', 'high_gas_level')->count());
+    }
+
     private function path(): string
     {
         return "/api/v1/coops/{$this->coop->id}/calibration/bench";

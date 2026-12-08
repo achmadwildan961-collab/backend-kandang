@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureActive;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\MonitoringTiming;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,6 +15,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(api: __DIR__.'/../routes/api.php', commands: __DIR__.'/../routes/console.php', health: '/up')
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->api(append: [MonitoringTiming::class]);
         $middleware->redirectGuestsTo(fn (Request $request) => null);
         $middleware->alias(['active' => EnsureActive::class, 'admin' => EnsureAdmin::class]);
     })

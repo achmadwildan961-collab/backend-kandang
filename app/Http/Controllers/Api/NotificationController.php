@@ -13,7 +13,7 @@ class NotificationController extends Controller
 {
     private function owned(Request $request)
     {
-        return $request->user()->notifications()->where(fn ($q) => $q->whereNull('coop_id')->orWhereIn('coop_id', Coop::visibleTo($request->user())->select('id')));
+        return $request->user()->notifications()->with('systemEvent')->where(fn ($q) => $q->whereNull('coop_id')->orWhereIn('coop_id', Coop::visibleTo($request->user())->select('id')));
     }
 
     public function index(NotificationQueryRequest $request)

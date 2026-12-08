@@ -30,7 +30,7 @@ class BenchEvaluator
         $baseline = $config['gas_calibration'] ?? null;
         $ratio = null;
         $raw = null;
-        if ($safe && $gas && is_array($baseline) && ($baseline['confirmed'] ?? false) === true
+        if ($safe && $gas && $gas['value'] > 0 && is_array($baseline) && ($baseline['confirmed'] ?? false) === true
             && ($baseline['response_direction'] ?? null) === 'increasing'
             && ($baseline['unit'] ?? null) === 'adc' && ($baseline['sensor_identifier'] ?? null) === 'gas_adc'
             && is_numeric($baseline['baseline_adc'] ?? null) && is_finite((float) $baseline['baseline_adc'])

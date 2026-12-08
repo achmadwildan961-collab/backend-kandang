@@ -86,7 +86,7 @@ class BenchEvaluatorTest extends TestCase
 
     public static function gasLevels(): array
     {
-        return [[0, 'LOW'], [1099, 'LOW'], [1100, 'MEDIUM'], [1199, 'MEDIUM'], [1200, 'HIGH'], [4095, 'HIGH']];
+        return [[0, 'UNKNOWN'], [1099, 'LOW'], [1100, 'MEDIUM'], [1199, 'MEDIUM'], [1200, 'HIGH'], [4095, 'HIGH']];
     }
 
     public function test_replayed_batch_ids_and_unobserved_gap_require_new_confirmation(): void

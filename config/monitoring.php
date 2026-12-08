@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'timing_diagnostics' => (bool) env('MONITORING_TIMING_DIAGNOSTICS', false),
     'stale_after_seconds' => (int) env('SENSOR_STALE_AFTER_SECONDS', 300),
     'notification_preferences' => ['push_notifications' => true, 'email_notifications' => false, 'critical_alerts' => true, 'temperature_alerts' => true, 'gas_alerts' => true, 'maintenance_alerts' => false],
     'seed' => [
